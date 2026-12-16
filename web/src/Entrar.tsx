@@ -25,7 +25,7 @@ export function Entrar({ licenca, aoEntrar }: { licenca: Licenca; aoEntrar: (l: 
       <form className="cartao" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
         <Logo />
         <h1>Entre na sua licença</h1>
-        <p className="sub">Use o e-mail e a senha que você recebeu na compra do plano anual.</p>
+        <p className="sub">Use o e-mail e a senha da sua compra em fusemotion.com.br.</p>
         <label>
           <span>E-mail</span>
           <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

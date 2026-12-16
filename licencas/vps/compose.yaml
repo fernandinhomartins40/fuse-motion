@@ -1,0 +1,28 @@
+# Fusemotion na VPS (/opt/fusemotion): site, login das licenças, compra e painel. Nenhum vídeo é renderizado aqui.
+# RELEASE (SHA do commit) vem do fusemotion-deploy; os segredos ficam em /opt/fusemotion/.env (chmod 600), só na VPS.
+name: fusemotion
+services:
+  web:
+    image: ghcr.io/fernandinhomartins40/fusemotion-web:${RELEASE:?}
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports: ["127.0.0.1:8390:8787"]
+    environment:
+      LICENCA_CHAVE_PRIVADA: ${LICENCA_CHAVE_PRIVADA:?}
+      PAINEL_SENHA: ${PAINEL_SENHA:?}
+    volumes: ["dados:/dados"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/api/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+volumes:
+  dados: {}

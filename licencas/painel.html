@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Fusemotion · Painel de licenças</title>
+  <link rel="icon" href="/img/icone.png" />
+  <style>
+    :root { --fundo: #070809; --painel: #0c0d0f; --campo: #17191a; --borda: #2a2d30; --texto: #f4f5f6; --texto2: #a3a7ad; --lima: #c6ff00; --ruim: #ff7a6b; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--fundo); color: var(--texto); font: 400 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+    main { width: min(1180px, 100% - 40px); margin: 0 auto; padding: 32px 0 80px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; font: italic 800 24px Inter, "Segoe UI", sans-serif; letter-spacing: -.04em; }
+    header svg { width: 32px; }
+    header button { margin-left: auto; }
+    h1, h2 { letter-spacing: -.03em; margin: 0 0 18px; }
+    h2 { font-size: 22px; }
+    .cartao { padding: 24px; margin-bottom: 24px; border: 1px solid var(--borda); border-radius: 16px; background: var(--painel); }
+    .linha { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+    label { display: grid; gap: 6px; flex: 1 1 180px; color: var(--texto2); font-size: 14px; }
+    input { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 10px; background: var(--campo); color: var(--texto); font: inherit; }
+    button { height: 46px; padding: 0 18px; border: 1px solid var(--borda); border-radius: 10px; background: transparent; color: var(--texto); font: 600 15px Inter, "Segoe UI", sans-serif; cursor: pointer; }
+    button:hover { background: #17191a; }
+    button:disabled { opacity: .5; cursor: wait; }
+    button.lima { border: 0; background: var(--lima); color: #0a0b0c; }
+    td button { height: 34px; padding: 0 11px; font-size: 13px; }
+    :focus-visible { outline: 2px solid var(--lima); outline-offset: 2px; }
+    .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .numeros div { padding: 20px 24px; border: 1px solid var(--borda); border-radius: 16px; background: var(--painel); color: var(--texto2); font-size: 14px; }
+    .numeros b { display: block; color: var(--texto); font-size: 32px; line-height: 1.2; letter-spacing: -.03em; }
+    .rola { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th { padding: 0 14px 10px 0; color: var(--texto2); font-weight: 500; font-size: 13px; text-align: left; }
+    td { padding: 12px 14px 12px 0; border-top: 1px solid var(--borda); vertical-align: middle; }
+    td small { display: block; color: var(--texto2); }
+    .botoes { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ok { color: var(--lima); } .ruim { color: var(--ruim); } .fraco { color: var(--texto2); }
+    #aviso { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: 90vw; padding: 14px 20px; border: 1px solid var(--borda); border-radius: 12px; background: #17191a; }
+    #entrar { max-width: 420px; margin: 12vh auto 0; }
+    #entrar form { display: grid; gap: 18px; }
+    dialog { width: min(440px, 92vw); border: 1px solid var(--borda); border-radius: 16px; background: var(--painel); color: var(--texto); padding: 26px; }
+    dialog::backdrop { background: rgba(0, 0, 0, .7); }
+    dialog form { display: grid; gap: 18px; }
+    dialog p { margin: 0; color: var(--texto2); }
+    dialog .botoes { justify-content: flex-end; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><svg viewBox="0 0 51 35" aria-hidden="true"><path fill="#C6FF00" d="M16 2h33l-7 12H9z M9 18h22l-7 15H2z" /></svg>Fusemotion <button id="sair" hidden>Sair</button></header>
+
+    <section id="entrar" class="cartao" hidden>
+      <form>
+        <h1>Painel de licenças</h1>
+        <label>Senha do painel <input name="senha" type="password" autocomplete="current-password" required autofocus /></label>
+        <button class="lima">Entrar</button>
+      </form>
+    </section>
+
+    <div id="dentro" hidden>
+      <div class="numeros" id="numeros"></div>
+      <section class="cartao">
+        <h2>Novo cliente</h2>
+        <form id="novo" class="linha">
+          <label>Nome <input name="nome" required /></label>
+          <label>E-mail <input name="email" type="email" required /></label>
+          <label>Senha (mínimo 8) <input name="senha" minlength="8" required autocomplete="off" /></label>
+          <label style="flex: 0 1 110px">Dias <input name="dias" type="number" min="1" max="3650" value="365" required /></label>
+          <button class="lima">Criar licença</button>
+        </form>
+      </section>
+      <section class="cartao">
+        <h2>Clientes</h2>
+        <label style="margin-bottom: 20px">Buscar por nome ou e-mail <input id="busca" type="search" /></label>
+        <div class="rola"><table><thead><tr><th>Cliente</th><th>Situação</th><th>Vence em</th><th>Computadores</th><th>Ações</th></tr></thead><tbody id="clientes"></tbody></table></div>
+      </section>
+      <section class="cartao">
+        <h2>Pedidos pelo site</h2>
+        <div class="rola"><table><thead><tr><th>Cliente</th><th>Valor</th><th>Feito em</th><th>Pagamento</th></tr></thead><tbody id="pedidos"></tbody></table></div>
+      </section>
+      <section class="cartao">
+        <h2>Pix automático (Asaas)</h2>
+        <p id="estado-pix"></p>
+        <form id="pix" class="linha">
+          <label>Chave de API do Asaas <input name="chave" type="password" required autocomplete="off" /></label>
+          <button>Testar e salvar</button>
+        </form>
+      </section>
+    </div>
+  </main>
+  <dialog id="pergunta"><form method="dialog"><h2></h2><p></p><label><span></span><input name="valor" autocomplete="off" /></label><div class="botoes"><button value="" formnovalidate>Cancelar</button><button class="lima" value="sim">Confirmar</button></div></form></dialog>
+  <div id="aviso" role="status" hidden></div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    let dados = { clientes: [], pedidos: [] };
+    let some;
+    const avisar = (t) => { $("#aviso").textContent = t; $("#aviso").hidden = false; clearTimeout(some); some = setTimeout(() => ($("#aviso").hidden = true), 6000); };
+    const mostrar = (dentro) => { $("#dentro").hidden = $("#sair").hidden = !dentro; $("#entrar").hidden = dentro; };
+    async function pedir(rota, corpo = {}) {
+      const r = await fetch("/api/painel/" + rota, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) mostrar(false);
+      if (!r.ok) throw new Error(d.erro ?? "Não deu certo. Tente de novo.");
+      return d;
+    }
+    // Monta tudo com textContent: nome e e-mail são digitados por clientes.
+    const el = (tag, texto = "", classe = "") => Object.assign(document.createElement(tag), { textContent: texto, className: classe });
+    const linha = (...celulas) => { const tr = el("tr"); for (const c of celulas) { const td = el("td"); td.append(...[c].flat()); tr.append(td); } return tr; };
+    const dia = (t) => new Date(/Z$/.test(t) ? t : t.replace(" ", "T") + "Z").toLocaleDateString("pt-BR");
+
+    function perguntar(titulo, texto, campo) {
+      const d = $("#pergunta"), i = d.querySelector("input");
+      d.querySelector("h2").textContent = titulo;
+      d.querySelector("p").textContent = texto;
+      d.querySelector("label").hidden = !campo;
+      d.querySelector("label span").textContent = campo?.rotulo ?? "";
+      Object.assign(i, { value: campo?.valor ?? "", type: campo?.tipo ?? "text", required: !!campo, minLength: campo?.minimo ?? 0 });
+      d.returnValue = "";
+      d.showModal();
+      return new Promise((ok) => d.addEventListener("close", () => ok(d.returnValue === "sim" && (campo ? i.value : true)), { once: true }));
+    }
+    async function fazer(rota, corpo, feito) {
+      try { await pedir(rota, corpo); avisar(feito); await carregar(); } catch (e) { avisar(e.message); }
+    }
+    function botao(texto, acao) { const b = el("button", texto); b.onclick = acao; return b; }
+
+    function desenhar() {
+      const agora = Date.now(), em30 = agora + 30 * 864e5, fim = (c) => Date.parse(c.licenca_ate);
+      const ativos = dados.clientes.filter((c) => !c.bloqueada && fim(c) > agora);
+      const pagos = dados.pedidos.filter((p) => p.pago_em);
+      $("#numeros").replaceChildren(...[["Licenças ativas", ativos.length], ["Vencem em 30 dias", ativos.filter((c) => fim(c) < em30).length], ["Pedidos pagos", pagos.length], ["Pix aguardando", dados.pedidos.length - pagos.length]].map(([t, n]) => { const d = el("div", t); d.prepend(el("b", n)); return d; }));
+      const q = $("#busca").value.trim().toLowerCase();
+      const vistos = dados.clientes.filter((c) => (c.nome + " " + c.email).toLowerCase().includes(q));
+      $("#clientes").replaceChildren(...vistos.map((c) => {
+        const email = c.email;
+        const situacao = c.bloqueada ? el("span", "Bloqueada", "ruim") : fim(c) <= agora ? el("span", "Vencida", "ruim") : el("span", "Ativa", "ok");
+        const acoes = el("div", "", "botoes");
+        acoes.append(
+          botao("Renovar", async () => { const dias = await perguntar("Renovar licença", email, { rotulo: "Dias a somar", valor: 365, tipo: "number" }); if (dias) fazer("renovar", { email, dias }, "Licença renovada."); }),
+          botao("Senha", async () => { const senha = await perguntar("Trocar senha", email, { rotulo: "Nova senha (mínimo 8)", minimo: 8 }); if (senha) fazer("senha", { email, senha }, "Senha trocada."); }),
+          botao("Liberar PCs", async () => { if (await perguntar("Liberar computadores", `${email} terá que entrar de novo nos computadores.`)) fazer("liberar-pcs", { email }, "Computadores liberados."); }),
+          botao(c.bloqueada ? "Desbloquear" : "Bloquear", async () => { if (await perguntar(c.bloqueada ? "Desbloquear licença" : "Bloquear licença", c.bloqueada ? email : `${email} perde o acesso em até 6 horas com internet, ou até 14 dias sem internet.`)) fazer("bloquear", { email, sim: !c.bloqueada }, c.bloqueada ? "Licença desbloqueada." : "Licença bloqueada."); }),
+        );
+        return linha([c.nome || "Sem nome", el("small", email)], situacao, dia(c.licenca_ate), `${c.pcs} de 2`, acoes);
+      }));
+      if (!vistos.length) $("#clientes").replaceChildren(linha(el("span", q ? "Ninguém encontrado." : "Nenhum cliente ainda.", "fraco")));
+      $("#pedidos").replaceChildren(...dados.pedidos.map((p) => linha([p.nome, el("small", p.email)], p.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), dia(p.criado), p.pago_em ? el("span", "Pago em " + dia(p.pago_em), "ok") : el("span", "Aguardando", "fraco"))));
+      if (!dados.pedidos.length) $("#pedidos").replaceChildren(linha(el("span", "Nenhum pedido ainda.", "fraco")));
+      $("#estado-pix").textContent = dados.pix ? "Ligado. O cliente paga no site e a licença é liberada sozinha." : "Desligado. Cole a chave para o site começar a vender.";
+      $("#estado-pix").className = dados.pix ? "ok" : "fraco";
+    }
+    async function carregar() { dados = await pedir("dados"); mostrar(true); desenhar(); }
+
+    const enviar = (form, acao) => form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const b = form.querySelector("button"); b.disabled = true;
+      try { await acao(Object.fromEntries(new FormData(form))); form.reset(); await carregar(); } catch (erro) { avisar(erro.message); } finally { b.disabled = false; }
+    });
+    enviar($("#entrar form"), (d) => pedir("entrar", d));
+    enviar($("#novo"), async (d) => { await pedir("criar", d); avisar("Licença criada. Envie o e-mail e a senha ao cliente."); });
+    enviar($("#pix"), async (d) => { await pedir("pix", d); avisar("Chave conferida e salva."); });
+    $("#busca").oninput = desenhar;
+    $("#sair").onclick = () => pedir("sair").finally(() => mostrar(false));
+    carregar().catch(() => mostrar(false));
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 App do Windows para criar vídeos motion com IA, do estilo ao MP4. O render roda no PC do cliente, não em servidor. Visual próprio (preto, painéis lisos, verde-lima `#C6FF00`), desenhado a partir de `Fusemotion-Assets-4K`. Usa as contas do Claude Code e do Codex do PC e guarda as chaves de voz no cofre do Windows.
 
-- Site: https://fernandinhomartins40.github.io/fuse-motion/
+- Site: https://fusemotion.com.br
 - Instalador: https://github.com/fernandinhomartins40/fuse-motion/releases/latest/download/Fusemotion-Setup.exe
 
 ## Como funciona
@@ -39,24 +39,23 @@ No desenvolvimento, a primeira vez instala o Remotion em `data/oficina` com npm 
 
 Crie uma tag `v0.2.0` e envie (`git tag v0.2.0 && git push origin v0.2.0`). O GitHub Actions (`.github/workflows/instalador.yml`) testa, gera `Fusemotion-Setup.exe` e cria a Release. O site sempre aponta para a última Release.
 
-O endereço do servidor de licenças vai no instalador pela variável do repositório `LICENCAS_URL` (Settings → Secrets and variables → Actions → Variables).
+O endereço do servidor de licenças que vai no instalador está em `package.json` (`fusemotion.licencas`).
 
-## Servidor de licenças
+## Site e licenças (fusemotion.com.br)
 
-```
-docker build -t fusemotion-licencas licencas
-docker run -d --name fusemotion-licencas -p 8787:8787 -v fusemotion-licencas:/dados \
-  -e LICENCA_CHAVE_PRIVADA="$(cat licencas-privada.pem)" fusemotion-licencas
-```
+A pasta `licencas/` é um servidor só: site, login do app, compra com Pix (Asaas) e painel em https://fusemotion.com.br/painel. No painel dá para criar cliente, renovar, trocar senha, bloquear, liberar computadores e colar a chave do Asaas.
 
-Coloque HTTPS na frente (proxy reverso). Para liberar um cliente:
+Push na `main` que mexe em `site/` ou `licencas/` publica sozinho (`.github/workflows/deploy.yml`): o GitHub monta a imagem e a VPS só baixa. Nenhum vídeo é renderizado na VPS.
+
+Na VPS: `/opt/fusemotion` (`compose.yaml` e `.env` com `LICENCA_CHAVE_PRIVADA` e `PAINEL_SENHA`), porta local 8390, nginx em `/etc/nginx/sites-available/fusemotion`. O deploy não atualiza os arquivos de `licencas/vps/`; ao mudar um deles, reinstale:
 
 ```
-docker exec fusemotion-licencas node admin.mjs criar cliente@email.com SenhaDele123 365
-docker exec fusemotion-licencas node admin.mjs renovar cliente@email.com 365
-docker exec fusemotion-licencas node admin.mjs liberar-pcs cliente@email.com
-docker exec fusemotion-licencas node admin.mjs listar
+scp licencas/vps/compose.yaml fusemotion-vps:/opt/fusemotion/compose.yaml
+scp licencas/vps/fusemotion-deploy fusemotion-vps:/usr/local/bin/fusemotion-deploy
+scp licencas/vps/nginx.conf fusemotion-vps:/etc/nginx/sites-available/fusemotion   # depois: nginx -t && systemctl reload nginx
 ```
+
+O banco fica no volume `fusemotion_dados`, com cópia diária em `copias/` (14 dias), na mesma máquina.
 
 A chave privada fica fora do repositório (`%USERPROFILE%\.fuse-motion\licencas-privada.pem`). A pública está em `src/licenca.ts`. Trocar o par invalida todos os passes.
 

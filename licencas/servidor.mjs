@@ -1,23 +1,49 @@
-// Servidor de licenças do Fusemotion: login, renovação do passe e saída. Sem dependências (node:http + node:sqlite).
-// Sobe com iniciar.mjs.
-import { createPublicKey } from "node:crypto";
+// Servidor do Fusemotion: site, login e renovação do passe, compra com Pix e painel do dono.
+// Sem dependências (node:http + node:sqlite). Sobe com iniciar.mjs.
+import { createHash, createPublicKey, randomBytes, timingSafeEqual } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { autorizar, sair } from "./banco.mjs";
+import { extname, join } from "node:path";
+import { autorizar, Aviso, bloquear, criarConta, lerAjuste, liberarPcs, listar, renovar, sair, trocarSenha } from "./banco.mjs";
+import { criarCompras } from "./compra.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 
-export function criarServidor({ db, chavePrivada }) {
+const TIPOS = { ".html": "text/html; charset=utf-8", ".webp": "image/webp", ".png": "image/png" };
+const SESSAO = 12 * 3600_000;
+
+/** Lê o site inteiro uma vez: só o que está nesta lista pode ser servido. */
+function carregarSite(pasta) {
+  const arquivos = new Map();
+  for (const a of pasta ? readdirSync(pasta, { recursive: true, withFileTypes: true }) : []) {
+    const tipo = TIPOS[extname(a.name)];
+    if (!a.isFile() || !tipo) continue;
+    const caminho = join(a.parentPath, a.name);
+    const url = caminho.slice(pasta.length).replaceAll("\\", "/");
+    arquivos.set(url.replace(/index\.html$/, ""), { tipo, corpo: readFileSync(caminho) });
+  }
+  arquivos.set("/painel", { tipo: TIPOS[".html"], corpo: readFileSync(new URL("./painel.html", import.meta.url)) });
+  return arquivos;
+}
+
+export function criarServidor({ db, chavePrivada, senhaPainel, pastaSite, asaasUrl }) {
   const chavePublica = createPublicKey(chavePrivada).export({ type: "spki", format: "pem" });
+  const compras = criarCompras({ db, asaasUrl });
+  const site = carregarSite(pastaSite);
+
   // Limite simples contra tentativa de senha: 10 pedidos por minuto por IP.
-  const tentativas = new Map();
+  let tentativas = new Map();
   const demais = (ip) => {
-    const agora = Date.now();
-    const lista = (tentativas.get(ip) ?? []).filter((t) => agora - t < 60_000);
-    lista.push(agora);
-    tentativas.set(ip, lista);
-    return lista.length > 10;
+    const n = (tentativas.get(ip) ?? 0) + 1;
+    tentativas.set(ip, n);
+    return n > 10;
   };
 
-  const rotas = {
+  // shortcut: sessões do painel ficam na memória; reiniciar o servidor pede a senha de novo.
+  const sessoes = new Map();
+  const resumo = (t) => createHash("sha256").update(String(t ?? "")).digest();
+  const logado = (req) => (sessoes.get(/(?:^|;\s*)painel=([\w-]+)/.exec(req.headers.cookie ?? "")?.[1]) ?? 0) > Date.now();
+
+  const publicas = {
     "/api/entrar": (b) => {
       const r = autorizar(db, { email: b.email, senha: String(b.senha ?? ""), dispositivo: b.dispositivo, nome: b.nome });
       return r.erro ? r : { passe: novoPasse({ email: r.email, dispositivo: b.dispositivo, licencaAte: r.licencaAte }, chavePrivada) };
@@ -33,33 +59,92 @@ export function criarServidor({ db, chavePrivada }) {
       if (p) sair(db, p.email, p.dispositivo);
       return { ok: true };
     },
+    "/api/comprar": (b) => compras.comprar(b),
+    "/api/painel/entrar": (b, res) => {
+      if (!senhaPainel || !timingSafeEqual(resumo(b.senha), resumo(senhaPainel))) return { erro: "Senha incorreta.", status: 403 };
+      const id = randomBytes(32).toString("base64url");
+      sessoes.set(id, Date.now() + SESSAO);
+      res.setHeader("set-cookie", `painel=${id}; Path=/api/painel; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSAO / 1000}`);
+      return { ok: true };
+    },
+  };
+  // Só com a sessão do painel.
+  const doPainel = {
+    "/api/painel/dados": () => ({
+      clientes: listar(db),
+      pedidos: db.prepare("SELECT email, nome, valor, criado, pago_em FROM pedidos ORDER BY criado DESC LIMIT 100").all(),
+      pix: !!lerAjuste(db, "asaas"),
+    }),
+    "/api/painel/criar": (b) => ({ ate: criarConta(db, b.email, b.senha, Number(b.dias), b.nome ?? "") }),
+    "/api/painel/renovar": (b) => ({ ate: renovar(db, b.email, Number(b.dias)) }),
+    "/api/painel/bloquear": (b) => (bloquear(db, b.email, b.sim === true), { ok: true }),
+    "/api/painel/senha": (b) => (trocarSenha(db, b.email, b.senha), { ok: true }),
+    "/api/painel/liberar-pcs": (b) => ({ removidos: Number(liberarPcs(db, b.email)) }),
+    "/api/painel/pix": async (b) => (await compras.ligar(b.chave), { ok: true }),
+    "/api/painel/sair": () => (sessoes.clear(), { ok: true }),
   };
 
-  return createServer((req, res) => {
+  const srv = createServer(async (req, res) => {
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("x-frame-options", "DENY");
+    res.setHeader("referrer-policy", "no-referrer");
     const responder = (status, dado) => {
       res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       res.end(JSON.stringify(dado));
     };
-    if (req.method === "GET" && req.url === "/api/saude") return responder(200, { ok: true });
-    const rota = rotas[req.url ?? ""];
-    if (req.method !== "POST" || !rota) return responder(404, { erro: "Não encontrado." });
-    const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
-    if (demais(ip)) return responder(429, { erro: "Muitas tentativas. Espere um minuto." });
-    let corpo = "";
-    req.setEncoding("utf8");
-    req.on("data", (d) => {
-      corpo += d;
-      if (corpo.length > 10_000) req.destroy();
-    });
-    req.on("end", () => {
-      try {
-        const r = rota(JSON.parse(corpo || "{}"));
-        if (r.erro) return responder(r.status ?? 400, { erro: r.erro });
-        responder(200, r);
-      } catch {
-        responder(400, { erro: "Pedido inválido." });
+    try {
+      const url = new URL(req.url ?? "/", "http://x");
+      if (req.method === "GET" || req.method === "HEAD") {
+        if (url.pathname === "/api/saude") return responder(200, { ok: true });
+        if (url.pathname === "/api/pedido") return responder(200, await compras.consultar(url.searchParams.get("id")));
+        const arquivo = site.get(url.pathname);
+        if (!arquivo) return responder(404, { erro: "Não encontrado." });
+        res.writeHead(200, { "content-type": arquivo.tipo, "content-length": arquivo.corpo.length, "cache-control": arquivo.tipo.startsWith("text/html") ? "no-cache" : "public, max-age=86400" });
+        return res.end(req.method === "HEAD" ? undefined : arquivo.corpo);
       }
-    });
-  });
-}
+      const publica = Object.hasOwn(publicas, url.pathname);
+      const rota = publica ? publicas[url.pathname] : Object.hasOwn(doPainel, url.pathname) ? doPainel[url.pathname] : undefined;
+      if (req.method !== "POST" || !rota) return responder(404, { erro: "Não encontrado." });
+      if (!publica && !logado(req)) return responder(401, { erro: "Entre no painel." });
+      // O último endereço é o que o nginx da VPS acrescentou; os anteriores podem ser inventados por quem pede.
+      const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",").at(-1).trim();
+      if (publica && demais(ip)) return responder(429, { erro: "Muitas tentativas. Espere um minuto." });
 
+      let texto = "";
+      req.setEncoding("utf8");
+      for await (const d of req) {
+        texto += d;
+        if (texto.length > 10_000) throw new Aviso("Pedido grande demais.", 413);
+      }
+      let corpo;
+      try {
+        corpo = JSON.parse(texto || "{}");
+      } catch {
+        /* cai no aviso abaixo */
+      }
+      if (!corpo || typeof corpo !== "object") throw new Aviso("Pedido inválido.");
+      const r = await rota(corpo, res);
+      if (r.erro) return responder(r.status ?? 400, { erro: r.erro });
+      responder(200, r);
+    } catch (e) {
+      if (res.headersSent || res.destroyed) return;
+      if (e instanceof Aviso) return responder(e.status, { erro: e.message });
+      console.error(e);
+      responder(500, { erro: "Algo deu errado aqui. Tente de novo." });
+    }
+  });
+
+  const zerar = setInterval(() => (tentativas = new Map()), 60_000);
+  let conferindo = false;
+  const pendentes = setInterval(async () => {
+    if (conferindo) return;
+    conferindo = true;
+    await compras.conferirPendentes().catch(console.error);
+    conferindo = false;
+  }, 120_000);
+  srv.on("close", () => {
+    clearInterval(zerar);
+    clearInterval(pendentes);
+  });
+  return srv;
+}

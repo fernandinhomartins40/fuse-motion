@@ -7,6 +7,14 @@ import { DatabaseSync } from "node:sqlite";
 /** Quantos computadores podem usar a mesma licença ao mesmo tempo. */
 export const MAX_PCS = 2;
 
+/** Erro com mensagem que pode ir para a tela do cliente. */
+export class Aviso extends Error {
+  constructor(mensagem, status = 400) {
+    super(mensagem);
+    this.status = status;
+  }
+}
+
 export function abrirBanco(arquivo) {
   if (arquivo !== ":memory:") mkdirSync(dirname(arquivo), { recursive: true });
   const db = new DatabaseSync(arquivo);
@@ -15,6 +23,8 @@ export function abrirBanco(arquivo) {
       email TEXT PRIMARY KEY,
       senha TEXT NOT NULL,
       licenca_ate TEXT NOT NULL,
+      nome TEXT NOT NULL DEFAULT '',
+      bloqueada INTEGER NOT NULL DEFAULT 0,
       criada TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS pcs (
@@ -24,6 +34,20 @@ export function abrirBanco(arquivo) {
       visto TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (email, dispositivo)
     );
+    CREATE TABLE IF NOT EXISTS pedidos (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      senha TEXT NOT NULL,
+      cobranca TEXT NOT NULL,
+      valor REAL NOT NULL,
+      pix TEXT NOT NULL,
+      qr TEXT NOT NULL,
+      renovou INTEGER NOT NULL DEFAULT 0,
+      criado TEXT NOT NULL DEFAULT (datetime('now')),
+      pago_em TEXT
+    );
+    CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
   `);
   return db;
 }
@@ -38,30 +62,75 @@ const confere = (senha, guardada) => {
 export const normalizarEmail = (e) => String(e ?? "").trim().toLowerCase();
 const somarDias = (base, dias) => new Date(Math.max(Date.parse(base) || 0, Date.now()) + dias * 864e5).toISOString();
 
-/** Cria a conta ou, se já existe, troca a senha e soma os dias à licença. */
-export function criarConta(db, email, senha, dias) {
+/** Confere e-mail e senha de uma conta nova. Devolve o e-mail normalizado e a senha já protegida. */
+export function prepararConta(email, senha) {
   email = normalizarEmail(email);
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("E-mail inválido.");
-  if (String(senha).length < 8) throw new Error("A senha precisa de pelo menos 8 caracteres.");
-  const atual = db.prepare("SELECT licenca_ate FROM contas WHERE email = ?").get(email);
-  const ate = somarDias(atual?.licenca_ate ?? "", dias);
-  db.prepare("INSERT INTO contas (email, senha, licenca_ate) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET senha = excluded.senha, licenca_ate = excluded.licenca_ate")
-    .run(email, hash(senha), ate);
+  if (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Aviso("E-mail inválido.");
+  senha = String(senha ?? "");
+  if (senha.length < 8 || senha.length > 200) throw new Aviso("A senha precisa de pelo menos 8 caracteres.");
+  return { email, senha: hash(senha) };
+}
+
+function conferirDias(dias) {
+  if (!Number.isInteger(dias) || dias < 1 || dias > 3650) throw new Aviso("Informe de 1 a 3650 dias.");
+}
+
+/** Cria a conta. Se o e-mail já existe, recusa: para mudar algo, use renovar ou trocarSenha. */
+export function criarConta(db, email, senha, dias = 365, nome = "") {
+  conferirDias(dias);
+  const c = prepararConta(email, senha);
+  const ate = somarDias("", dias);
+  const { changes } = db.prepare("INSERT INTO contas (email, senha, licenca_ate, nome) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING").run(c.email, c.senha, ate, String(nome).slice(0, 120));
+  if (!changes) throw new Aviso("Já existe um cliente com esse e-mail.", 409);
   return ate;
 }
 
-export function renovar(db, email, dias) {
+export function renovar(db, email, dias = 365) {
+  conferirDias(dias);
   const c = db.prepare("SELECT licenca_ate FROM contas WHERE email = ?").get(normalizarEmail(email));
-  if (!c) throw new Error("Conta não encontrada.");
+  if (!c) throw new Aviso("Conta não encontrada.", 404);
   const ate = somarDias(c.licenca_ate, dias);
   db.prepare("UPDATE contas SET licenca_ate = ? WHERE email = ?").run(ate, normalizarEmail(email));
   return ate;
 }
 
+export function trocarSenha(db, email, senha) {
+  const c = prepararConta(email, senha);
+  if (!db.prepare("UPDATE contas SET senha = ? WHERE email = ?").run(c.senha, c.email).changes) throw new Aviso("Conta não encontrada.", 404);
+}
+
+/** Bloqueado, o app perde o acesso na próxima conferência (até 6 horas com internet, 14 dias sem). */
+export function bloquear(db, email, sim) {
+  if (!db.prepare("UPDATE contas SET bloqueada = ? WHERE email = ?").run(sim ? 1 : 0, normalizarEmail(email)).changes) throw new Aviso("Conta não encontrada.", 404);
+}
+
+/** Libera a licença de um pedido pago. Pode ser chamada várias vezes: só a primeira soma os dias. */
+export function confirmarPedido(db, id) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const { changes } = db.prepare("UPDATE pedidos SET pago_em = datetime('now') WHERE id = ? AND pago_em IS NULL").run(id);
+    if (changes) {
+      const p = db.prepare("SELECT email, nome, senha FROM pedidos WHERE id = ?").get(id);
+      // Quem já é cliente mantém a senha atual: pagar com o e-mail de outra pessoa não dá acesso à conta dela.
+      const nova = db.prepare("INSERT INTO contas (email, senha, licenca_ate, nome) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING").run(p.email, p.senha, somarDias("", 365), p.nome).changes;
+      if (!nova) renovar(db, p.email, 365);
+      db.prepare("UPDATE pedidos SET renovou = ?, senha = '', qr = '', pix = '' WHERE id = ?").run(nova ? 0 : 1, id);
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+export const lerAjuste = (db, chave) => db.prepare("SELECT valor FROM ajustes WHERE chave = ?").get(chave)?.valor;
+export const gravarAjuste = (db, chave, valor) =>
+  db.prepare("INSERT INTO ajustes (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor").run(chave, valor);
+
 export const liberarPcs = (db, email) => db.prepare("DELETE FROM pcs WHERE email = ?").run(normalizarEmail(email)).changes;
 
 export const listar = (db) =>
-  db.prepare("SELECT c.email, c.licenca_ate, COUNT(p.dispositivo) AS pcs FROM contas c LEFT JOIN pcs p USING (email) GROUP BY c.email ORDER BY c.licenca_ate").all();
+  db.prepare("SELECT c.email, c.nome, c.licenca_ate, c.bloqueada, COUNT(p.dispositivo) AS pcs FROM contas c LEFT JOIN pcs p USING (email) GROUP BY c.email ORDER BY c.licenca_ate").all();
 
 /**
  * Confere conta, licença e limite de computadores. Com `senha` é um login; sem ela, uma renovação de passe
@@ -71,9 +140,10 @@ export function autorizar(db, { email, senha, dispositivo, nome = "" }, agora = 
   email = normalizarEmail(email);
   dispositivo = String(dispositivo ?? "").slice(0, 100);
   if (!dispositivo) return { erro: "Computador sem identificação.", status: 400 };
-  const c = db.prepare("SELECT senha, licenca_ate FROM contas WHERE email = ?").get(email);
+  const c = db.prepare("SELECT senha, licenca_ate, bloqueada FROM contas WHERE email = ?").get(email);
   if (senha !== undefined && (!c || !confere(String(senha), c.senha))) return { erro: "E-mail ou senha incorretos.", status: 401 };
   if (!c) return { erro: "Conta não encontrada.", status: 401 };
+  if (c.bloqueada) return { erro: "Sua licença está bloqueada. Fale com o suporte.", status: 402 };
   if (Date.parse(c.licenca_ate) <= agora) return { erro: "Sua licença anual venceu. Renove para continuar.", status: 402 };
   const conhecido = db.prepare("SELECT 1 FROM pcs WHERE email = ? AND dispositivo = ?").get(email, dispositivo);
   if (!conhecido) {

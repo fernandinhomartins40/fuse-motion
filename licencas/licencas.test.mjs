@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
+import { createServer } from "node:http";
 import test from "node:test";
-import { abrirBanco, criarConta, liberarPcs } from "./banco.mjs";
+import { abrirBanco, confirmarPedido, criarConta, liberarPcs } from "./banco.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 import { criarServidor } from "./servidor.mjs";
 
@@ -48,5 +49,70 @@ test("servidor: login, limite de PCs, renovação, licença vencida", async () =
     assert.equal((await post("/api/entrar", { email: "cliente@exemplo.com", senha: "senha-forte-1", dispositivo: "pc1" })).status, 402);
   } finally {
     srv.close();
+  }
+});
+
+test("compra com Pix: libera uma vez só, não troca a senha de quem já é cliente; painel exige senha", async () => {
+  const db = abrirBanco(":memory:");
+  const pagos = new Set();
+  let n = 0;
+  const asaas = createServer((req, res) => {
+    if (req.headers.access_token !== "chave-de-teste-1234567890") return res.writeHead(401).end("{}");
+    const id = /pay_\d+/.exec(req.url)?.[0];
+    const dado = req.url.includes("pixQrCode") ? { payload: "000201pix", encodedImage: "QUJD" } : id ? { status: pagos.has(id) ? "RECEIVED" : "PENDING" } : { id: `${req.url === "/payments" ? "pay" : "cus"}_${++n}` };
+    res.end(JSON.stringify(dado));
+  }).listen(0);
+  const srv = criarServidor({ db, chavePrivada: privada, senhaPainel: "painel-senha-teste", asaasUrl: `http://127.0.0.1:${asaas.address().port}` }).listen(0);
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  let cookie = "";
+  let ip = 0; // um IP por pedido, para não bater no limite de tentativas
+  const post = async (rota, corpo = {}) => {
+    const r = await fetch(url + rota, { method: "POST", body: JSON.stringify(corpo), headers: { cookie, "x-forwarded-for": `9.9.9.9, 10.0.0.${++ip}` } });
+    cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+    return { status: r.status, ...(await r.json()) };
+  };
+  const pedido = async (id) => (await fetch(`${url}/api/pedido?id=${id}`)).json();
+  const compra = { nome: "Ana Souza", email: "Ana@Exemplo.com", cpfCnpj: "123.456.789-09", senha: "senha-da-ana" };
+  const ate = () => Date.parse(db.prepare("SELECT licenca_ate FROM contas").get().licenca_ate);
+  try {
+    assert.equal((await post("/api/comprar", compra)).status, 503);
+    assert.equal((await post("/api/painel/dados")).status, 401);
+    assert.equal((await post("/api/painel/entrar", { senha: "errada" })).status, 403);
+    assert.equal((await post("/api/painel/entrar", { senha: "painel-senha-teste" })).status, 200);
+    assert.equal((await post("/api/painel/pix", { chave: "chave-errada-1234567890" })).status, 400);
+    assert.equal((await post("/api/painel/pix", { chave: "chave-de-teste-1234567890" })).status, 200);
+
+    const a = await post("/api/comprar", compra);
+    assert.equal((await pedido(a.pedido)).pix, "000201pix");
+    assert.equal((await post("/api/entrar", { ...compra, dispositivo: "pc1" })).status, 401);
+    const cobranca = () => db.prepare("SELECT cobranca FROM pedidos WHERE pago_em IS NULL").get().cobranca;
+    pagos.add(cobranca());
+    confirmarPedido(db, a.pedido);
+    const primeira = ate();
+    confirmarPedido(db, a.pedido);
+    assert.equal(ate(), primeira);
+    assert.equal((await pedido(a.pedido)).pago, true);
+    const login = await post("/api/entrar", { ...compra, dispositivo: "pc1" });
+    assert.equal(login.status, 200);
+
+    const b = await post("/api/comprar", { ...compra, senha: "senha-do-invasor" });
+    pagos.add(cobranca());
+    assert.deepEqual(await pedido(b.pedido), { pago: true, email: "ana@exemplo.com", renovou: true });
+    assert.equal(ate() - primeira, 365 * 864e5);
+    assert.equal((await post("/api/entrar", { ...compra, senha: "senha-do-invasor", dispositivo: "pc1" })).status, 401);
+
+    await post("/api/painel/bloquear", { email: compra.email, sim: true });
+    assert.equal((await post("/api/renovar", { passe: login.passe })).status, 402);
+    await post("/api/painel/bloquear", { email: compra.email, sim: false });
+    assert.equal((await post("/api/renovar", { passe: login.passe })).status, 200);
+    assert.equal((await post("/api/painel/criar", { email: compra.email, senha: "outra-senha", dias: 365 })).status, 409);
+    assert.equal((await post("/api/painel/renovar", { email: compra.email, dias: "abc" })).status, 400);
+
+    let ultimo;
+    for (let i = 0; i < 11; i++) ultimo = await fetch(`${url}/api/painel/entrar`, { method: "POST", body: "{}", headers: { "x-forwarded-for": `1.1.1.${i}, 7.7.7.7` } });
+    assert.equal(ultimo.status, 429);
+  } finally {
+    srv.close();
+    asaas.close();
   }
 });

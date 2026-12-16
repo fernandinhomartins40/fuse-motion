@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Deploy do Fusemotion na VPS. Instalado em /usr/local/bin/fusemotion-deploy e amarrado à chave SSH
+# "github-actions fusemotion" como comando forçado: essa chave só consegue rodar isto.
+# Entrada (stdin, 3 linhas): SHA do commit, usuário do GHCR, token do GHCR. A VPS não compila: só baixa a imagem.
+# Ao mudar este arquivo ou o compose.yaml, reinstale na VPS (ver README).
+set -euo pipefail
+cd /opt/fusemotion
+IMAGEM=ghcr.io/fernandinhomartins40/fusemotion-web
+
+read -r RELEASE; read -r GHCR_USER; read -r GHCR_TOKEN
+[[ $RELEASE =~ ^[0-9a-f]{40}$ ]] || { echo "ERRO: RELEASE inválida"; exit 1; }
+[[ $GHCR_USER =~ ^[A-Za-z0-9-]+$ ]] || { echo "ERRO: usuário inválido"; exit 1; }
+exec 9>/var/lock/fusemotion-deploy.lock
+flock -n 9 || { echo "ERRO: já existe um deploy em andamento"; exit 1; }
+export RELEASE
+ANTERIOR=$(cat .release 2>/dev/null || true)
+
+# Login isolado: não mexe no ~/.docker/config.json que os outros projetos da VPS usam.
+LOGIN=$(mktemp -d)
+trap 'rm -rf "$LOGIN"' EXIT
+echo "$GHCR_TOKEN" | docker --config "$LOGIN" login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
+for t in 1 2 3; do
+  docker --config "$LOGIN" pull -q "$IMAGEM:$RELEASE" && break
+  [ "$t" = 3 ] && { echo "ERRO: não foi possível baixar a imagem"; exit 1; }
+  sleep 15
+done
+
+saudavel() {
+  for _ in $(seq 1 20); do
+    curl -fsS --max-time 4 http://127.0.0.1:8390/api/saude >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  return 1
+}
+docker compose up -d
+if ! saudavel; then
+  echo "ERRO: a nova versão não respondeu"
+  docker compose logs --tail=40
+  if [ -n "$ANTERIOR" ]; then echo "Voltando para $ANTERIOR"; RELEASE=$ANTERIOR docker compose up -d; fi
+  exit 1
+fi
+echo "$RELEASE" > .release
+
+# Mantém a release atual e a anterior; só imagens do Fusemotion.
+docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$IMAGEM:" | grep -v -e ":$RELEASE$" ${ANTERIOR:+-e ":$ANTERIOR$"} | xargs -r docker rmi >/dev/null 2>&1 || true
+echo "Deploy concluído ($RELEASE)"

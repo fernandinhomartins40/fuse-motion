@@ -28,16 +28,13 @@ jobs:
           node node_modules/@remotion/cli/remotion-cli.js browser ensure
       - run: npm run check
       - run: npm test
-      - name: Versão e servidor de licenças
+      - name: Versão
         shell: bash
-        env:
-          LICENCAS_URL: ${{ vars.LICENCAS_URL }}
         run: |
           node -e "
             const fs = require('fs'); const p = JSON.parse(fs.readFileSync('package.json'));
             const tag = process.env.GITHUB_REF_NAME;
             if (/^v\d+\.\d+\.\d+$/.test(tag)) p.version = tag.slice(1);
-            p.fusemotion = { ...p.fusemotion, licencas: process.env.LICENCAS_URL || '' };
             fs.writeFileSync('package.json', JSON.stringify(p, null, 2));
           "
       - run: npm run dist

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Comprar a licença anual · Fusemotion</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="img/icone.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --fundo: #070809; --painel: #0c0d0f; --campo: #17191a; --borda: #2a2d30; --texto: #f4f5f6; --texto2: #a3a7ad; --lima: #c6ff00; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse 60% 40% at 50% 0, rgba(198, 255, 0, .09), transparent 70%), var(--fundo); color: var(--texto); font: 400 16px/1.55 Inter, system-ui, sans-serif; }
+    main { width: min(520px, 100% - 40px); margin: 0 auto; padding: 48px 0 80px; }
+    .logo { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 32px; color: inherit; text-decoration: none; font: italic 800 25px Inter, sans-serif; letter-spacing: -.04em; }
+    .logo svg { width: 34px; }
+    .cartao { padding: 34px; border: 1px solid var(--borda); border-radius: 20px; background: var(--painel); }
+    h1 { margin: 0 0 8px; font: 700 34px/1.1 Inter, sans-serif; letter-spacing: -.04em; }
+    p { margin: 0; color: var(--texto2); }
+    .valor { margin: 20px 0 28px; color: var(--texto); font: 700 40px/1 Inter, sans-serif; letter-spacing: -.04em; }
+    .valor small { color: var(--texto2); font-size: 16px; font-weight: 500; letter-spacing: 0; }
+    form { display: grid; gap: 18px; }
+    label { display: grid; gap: 7px; font-weight: 500; font-size: 15px; }
+    label small { color: var(--texto2); font-weight: 400; }
+    input { height: 50px; padding: 0 16px; border: 1px solid var(--borda); border-radius: 12px; background: var(--campo); color: var(--texto); font: inherit; }
+    .botao { display: flex; align-items: center; justify-content: center; width: 100%; height: 54px; border: 0; border-radius: 12px; background: var(--lima); color: #0a0b0c; font: 600 17px Inter, sans-serif; text-decoration: none; cursor: pointer; }
+    .botao:disabled { opacity: .6; cursor: wait; }
+    :focus-visible { outline: 2px solid var(--lima); outline-offset: 3px; }
+    .erro { color: #ff7a6b; }
+    #qr { display: block; width: 250px; height: 250px; margin: 26px auto; padding: 12px; border-radius: 16px; background: #fff; }
+    #codigo { width: 100%; margin-bottom: 12px; text-overflow: ellipsis; }
+    .espera { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+    .espera i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--lima); animation: pulsa 1.4s infinite; }
+    @keyframes pulsa { 50% { opacity: .2; } }
+    @media (prefers-reduced-motion: reduce) { .espera i { animation: none; } }
+    ol { margin: 22px 0 26px; padding-left: 20px; display: grid; gap: 8px; }
+    .rodape { margin-top: 20px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="logo" href="./"><svg viewBox="0 0 51 35" aria-hidden="true"><path fill="#C6FF00" d="M16 2h33l-7 12H9z M9 18h22l-7 15H2z" /></svg>Fusemotion</a>
+
+    <section class="cartao" id="dados">
+      <h1>Licença anual</h1>
+      <p>12 meses, até 2 computadores. Pagamento por Pix.</p>
+      <div class="valor">R$ 197 <small>por ano</small></div>
+      <form>
+        <label>Nome completo <input name="nome" autocomplete="name" required minlength="3" /></label>
+        <label>E-mail <small>É com ele que você entra no app.</small><input name="email" type="email" autocomplete="email" required /></label>
+        <label>CPF ou CNPJ <input name="cpfCnpj" inputmode="numeric" required maxlength="18" /></label>
+        <label>Crie uma senha <small>Mínimo de 8 caracteres. Já é cliente? A sua senha atual continua valendo.</small><input name="senha" type="password" autocomplete="new-password" required minlength="8" /></label>
+        <label>Repita a senha <input name="senha2" type="password" autocomplete="new-password" required minlength="8" /></label>
+        <p class="erro" role="alert" hidden></p>
+        <button class="botao">Gerar Pix</button>
+      </form>
+      <p class="rodape">O CPF ou CNPJ vai para o Asaas, que processa o Pix. Nós não guardamos.</p>
+    </section>
+
+    <section class="cartao" id="pagar" hidden>
+      <h1>Pague com Pix</h1>
+      <p>Abra o app do seu banco e leia o código, ou use o Pix copia e cola.</p>
+      <img id="qr" alt="QR Code do Pix" />
+      <input id="codigo" readonly aria-label="Código Pix copia e cola" />
+      <button class="botao" id="copiar" type="button">Copiar código Pix</button>
+      <p class="espera" role="status"><i></i>Esperando o pagamento. Esta tela muda sozinha.</p>
+    </section>
+
+    <section class="cartao" id="pronto" hidden>
+      <h1>Pagamento confirmado</h1>
+      <p id="resumo"></p>
+      <ol><li>Baixe e instale o Fusemotion.</li><li id="passo-senha"></li></ol>
+      <a class="botao" href="https://github.com/fernandinhomartins40/fuse-motion/releases/latest/download/Fusemotion-Setup.exe">Baixar para Windows</a>
+    </section>
+  </main>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const mostrar = (id) => ["dados", "pagar", "pronto"].forEach((s) => ($("#" + s).hidden = s !== id));
+    const form = $("form"), erro = $(".erro");
+    const ler = async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.erro ?? "Não deu certo. Tente de novo."), { status: r.status }); return d; };
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { senha2, ...d } = Object.fromEntries(new FormData(form));
+      erro.hidden = true;
+      const botao = form.querySelector("button");
+      try {
+        if (d.senha !== senha2) throw new Error("As duas senhas estão diferentes.");
+        botao.disabled = true;
+        botao.textContent = "Gerando o Pix…";
+        const { pedido } = await ler(await fetch("/api/comprar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(d) }));
+        // O pedido fica no endereço: recarregar a página não perde o pagamento.
+        history.replaceState(null, "", "#" + pedido);
+        acompanhar(pedido);
+      } catch (x) {
+        erro.textContent = x instanceof TypeError ? "Sem conexão. Confira a internet e tente de novo." : x.message;
+        erro.hidden = false;
+      } finally {
+        botao.disabled = false;
+        botao.textContent = "Gerar Pix";
+      }
+    });
+
+    async function acompanhar(pedido) {
+      try {
+        const p = await ler(await fetch("/api/pedido?id=" + encodeURIComponent(pedido)));
+        if (p.pago) {
+          $("#resumo").textContent = `Sua licença está ativa para ${p.email}.`;
+          $("#passo-senha").textContent = p.renovou ? "Entre com o seu e-mail e a senha que você já usa." : "Entre com o seu e-mail e a senha que você acabou de criar.";
+          return mostrar("pronto");
+        }
+        if ($("#pagar").hidden) {
+          $("#qr").src = "data:image/png;base64," + p.qr;
+          $("#codigo").value = p.pix;
+          mostrar("pagar");
+        }
+      } catch (x) {
+        if (x.status === 404) return history.replaceState(null, "", location.pathname);
+      }
+      setTimeout(() => acompanhar(pedido), 5000);
+    }
+    $("#copiar").onclick = async () => {
+      try { await navigator.clipboard.writeText($("#codigo").value); } catch { $("#codigo").select(); document.execCommand("copy"); }
+      $("#copiar").textContent = "Copiado";
+      setTimeout(() => ($("#copiar").textContent = "Copiar código Pix"), 2500);
+    };
+    if (location.hash.length > 1) acompanhar(location.hash.slice(1));
+  </script>
+</body>
+</html>

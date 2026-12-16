@@ -1,7 +1,10 @@
+# Contexto: a raiz do repositório (docker build -f licencas/Dockerfile .)
 FROM node:24-alpine
 WORKDIR /app
-COPY *.mjs ./
-ENV LICENCAS_BANCO=/dados/licencas.db PORTA=8787
+COPY licencas/banco.mjs licencas/compra.mjs licencas/iniciar.mjs licencas/painel.html licencas/passe.mjs licencas/servidor.mjs ./
+COPY site /app/site
+RUN mkdir /dados && chown node /dados
+ENV LICENCAS_BANCO=/dados/licencas.db SITE=/app/site PORTA=8787
 VOLUME /dados
 EXPOSE 8787
 USER node
