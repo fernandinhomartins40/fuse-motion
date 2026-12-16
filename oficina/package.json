@@ -1,5 +1,5 @@
 {
-  "name": "fuseco-motion-oficina",
+  "name": "fuse-motion-oficina",
   "private": true,
   "description": "Pasta de trabalho dos vídeos: um node_modules para todos os projetos (cada vídeo é uma subpasta).",
   "dependencies": {

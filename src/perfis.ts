@@ -37,7 +37,7 @@ export function ambienteDoPerfil(perfil: ComPasta, chaveApi?: string): Record<st
     "ANTHROPIC_CUSTOM_HEADERS",
   ]);
   env.CLAUDE_CONFIG_DIR = perfil.pasta;
-  env.CLAUDE_AGENT_SDK_CLIENT_APP = "codefuse/1.0";
+  env.CLAUDE_AGENT_SDK_CLIENT_APP = "fuse-motion/1.0";
   if (chaveApi) env.ANTHROPIC_API_KEY = chaveApi;
   return env;
 }

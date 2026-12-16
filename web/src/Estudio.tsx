@@ -1,60 +1,62 @@
-import { useEffect, useState } from "react";
-import { api, type Agente, type Estado, type Evento, type Projeto } from "./api";
-import { Previa } from "./Previa";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Check, Code, Film, FolderOpen, Layers, ListFilter, Mic, Music, Radio, Square, Video, AudioLines, X } from "lucide-react";
+import { api, arquivoPublico, type Agente, type Estado, type Evento, type Projeto } from "./api";
+import { Onda } from "./Onda";
+import { mmssQ, Previa, usePrevia } from "./Previa";
 
-type Status = { status: "aguardando" | "trabalhando" | "feito" | "erro"; frase: string };
-const COR: Record<Agente, string> = { voz: "var(--voz)", autor: "var(--codex)", revisor: "var(--claude)", render: "#f4f6ff" };
+type Status = "aguardando" | "trabalhando" | "feito" | "erro";
+type Etapa = { status: Status; frase: string };
+// Quanto cada etapa pesa no percentual do painel "Estúdio ao vivo".
+const PESO: Record<Exclude<Agente, "roteiro">, number> = { voz: 15, autor: 55, revisor: 15, render: 15 };
 
-/** Passo 4: os agentes trabalham e a prévia muda a cada arquivo salvo. */
+/** Passo 4: cenas, prévia, o trabalho dos agentes ao vivo e a linha do tempo. */
 export function Estudio({ estado, projeto, recarregar }: { estado: Estado; projeto: Projeto; recarregar: () => void }) {
-  const [agentes, setAgentes] = useState<Record<Agente, Status>>({
-    voz: { status: "aguardando", frase: "Aguardando a vez" },
-    autor: { status: "aguardando", frase: "Aguardando a vez" },
-    revisor: { status: "aguardando", frase: projeto.equipe.revisor ? "Aguardando a vez" : "Sem revisão" },
-    render: { status: "aguardando", frase: "Quando você pedir" },
+  const ponte = usePrevia();
+  const { info, quadro, ir } = ponte;
+  const pronto = !!projeto.video;
+  const [etapas, setEtapas] = useState<Record<Agente, Etapa>>({
+    roteiro: { status: "feito", frase: "" },
+    voz: { status: projeto.segundos.length ? "feito" : "aguardando", frase: "" },
+    autor: { status: pronto ? "feito" : "aguardando", frase: "" },
+    revisor: { status: pronto ? "feito" : "aguardando", frase: projeto.equipe.revisor ? "" : "Sem revisão" },
+    render: { status: pronto ? "feito" : "aguardando", frase: "" },
   });
   const [log, setLog] = useState<{ agente: Agente; texto: string }[]>([]);
-  const [escrevendo, setEscrevendo] = useState<{ agente: Agente; texto: string }>();
-  const [arquivo, setArquivo] = useState<{ agente: Agente; nome: string }>();
+  const [arquivos, setArquivos] = useState<string[]>([]);
+  const [arquivo, setArquivo] = useState<string>();
   const [pedidos, setPedidos] = useState<Extract<Evento, { tipo: "permissao" }>[]>([]);
   const [render, setRender] = useState<{ quadro: number; total: number }>();
   const [ocupado, setOcupado] = useState(projeto.trabalhando);
   const [fim, setFim] = useState<{ ok: boolean; erro?: string }>();
-  const [verLog, setVerLog] = useState(false);
+  const [verCodigo, setVerCodigo] = useState(false);
   const [ajuste, setAjuste] = useState("");
   const [erro, setErro] = useState("");
-
-  const conta = (id?: string) => estado.contas.find((c) => c.id === id);
-  const autor = conta(projeto.equipe.autor);
-  const revisor = conta(projeto.equipe.revisor);
-  const corAutor = autor?.provedor === "claude" ? "var(--claude)" : COR.autor;
-  const cor = (a: Agente) => (a === "autor" ? corAutor : COR[a]);
 
   useEffect(() => {
     const fonte = new EventSource(`/api/projetos/${projeto.id}/eventos`);
     fonte.onmessage = (m) => {
       const e = JSON.parse(m.data) as Evento;
       if (e.tipo === "etapa") {
-        setAgentes((a) => ({ ...a, [e.agente]: { status: e.status, frase: e.frase } }));
+        setEtapas((a) => ({ ...a, [e.agente]: { status: e.status, frase: e.frase } }));
         if (e.status === "trabalhando") {
           setOcupado(true);
           setFim(undefined);
-        }
-        if (e.status !== "trabalhando") setArquivo(undefined);
-      } else if (e.tipo === "log") {
-        setLog((l) => [...l.slice(-200), { agente: e.agente, texto: e.texto }]);
-        setEscrevendo(undefined);
-      } else if (e.tipo === "parcial") setEscrevendo({ agente: e.agente, texto: e.texto });
-      else if (e.tipo === "arquivo") setArquivo({ agente: e.agente, nome: e.arquivo });
-      else if (e.tipo === "permissao") setPedidos((p) => [...p, e]);
+          if (e.agente === "voz") setEtapas((a) => ({ ...a, autor: { status: "aguardando", frase: "" }, revisor: { status: "aguardando", frase: "" }, render: { status: "aguardando", frase: "" } }));
+          if (e.agente === "autor") setArquivos([]);
+          if (e.agente === "render") setRender(undefined);
+        } else setArquivo(undefined);
+      } else if (e.tipo === "log") setLog((l) => [...l.slice(-300), { agente: e.agente, texto: e.texto }]);
+      else if (e.tipo === "arquivo") {
+        setArquivo(e.arquivo);
+        setArquivos((a) => (a.includes(e.arquivo) ? a : [...a, e.arquivo]));
+      } else if (e.tipo === "permissao") setPedidos((p) => [...p, e]);
       else if (e.tipo === "permissaoRespondida") setPedidos((p) => p.filter((x) => x.id !== e.id));
       else if (e.tipo === "render") setRender({ quadro: e.quadro, total: e.total });
       else if (e.tipo === "fim") {
         setOcupado(false);
         setFim(e);
         setArquivo(undefined);
-        setEscrevendo(undefined);
-        if (e.video) recarregar();
+        recarregar();
       }
     };
     return () => fonte.close();
@@ -69,90 +71,168 @@ export function Estudio({ estado, projeto, recarregar }: { estado: Estado; proje
     }
   };
 
-  const ativo = (Object.entries(agentes) as [Agente, Status][]).find(([, s]) => s.status === "trabalhando")?.[0];
-  const nomes: Record<Agente, string> = {
-    voz: projeto.voz.provedor === "nenhuma" ? "Tempos · sem voz" : `Voz · ${projeto.voz.provedor === "openai" ? "OpenAI" : "ElevenLabs"}`,
-    autor: `${autor?.provedor === "codex" ? "Codex" : "Claude"} · cenas`,
-    revisor: revisor ? "Claude · revisor".replace("Claude", revisor.provedor === "codex" ? "Codex" : "Claude") : "Revisor",
-    render: render ? `Render · ${render.quadro}/${render.total}` : "Render · Remotion",
-  };
-  const POS: Record<Agente, [string, string]> = { voz: ["12%", "30%"], autor: ["12%", "56%"], revisor: ["88%", "30%"], render: ["88%", "56%"] };
+  const fps = info?.fps ?? 30;
+  const total = info?.total ?? 1;
+  const cenas = info?.cenas ?? [];
+  const atual = cenas.findIndex((c) => quadro >= c.inicio && quadro < c.inicio + c.dur);
+  const miniatura = (i: number) => (projeto.telas.length ? arquivoPublico(estado, projeto, `telas/${projeto.telas[i % projeto.telas.length]}`) : undefined);
+  const segTotal = total / fps;
 
-  const frase = escrevendo?.texto.split("\n").filter(Boolean).pop()?.slice(0, 160)
-    ?? (ativo ? agentes[ativo].frase : fim ? (fim.ok ? (projeto.video ? "Vídeo pronto. Peça um ajuste ou renderize de novo." : "Cenas prontas. Assista a prévia e renderize o MP4.") : fim.erro) : "Gere o vídeo no passo 3 ou peça um ajuste.");
+  // Percentual: etapas feitas valem o peso inteiro; a animação avança pelos arquivos salvos e o render pelos quadros.
+  const percentual = Math.round(
+    (Object.keys(PESO) as (keyof typeof PESO)[]).reduce((soma, a) => {
+      const s = etapas[a].status;
+      if (s === "feito" || (a === "revisor" && !projeto.equipe.revisor && etapas.autor.status === "feito")) return soma + PESO[a];
+      if (s !== "trabalhando") return soma;
+      if (a === "autor") return soma + PESO.autor * Math.min(0.9, arquivos.length / 8);
+      if (a === "render" && render) return soma + (PESO.render * render.quadro) / render.total;
+      return soma + PESO[a] * 0.3;
+    }, 0),
+  );
+
+  const passos: { titulo: string; detalhe: string; status: Status }[] = [
+    { titulo: "Roteiro pronto", detalhe: `${projeto.roteiro.falas.length} ${projeto.roteiro.falas.length === 1 ? "fala" : "falas"} · ${mmssQ(total, fps)}`, status: "feito" },
+    { titulo: etapas.voz.status === "feito" ? "Narração pronta" : "Narração", detalhe: etapas.voz.frase || (projeto.voz.provedor === "nenhuma" ? "Sem narração" : "Voz em PT-BR"), status: etapas.voz.status },
+    {
+      titulo: etapas.autor.status === "trabalhando" ? `Animando${arquivo ? ` ${arquivo}` : "…"}` : "Animação",
+      detalhe: etapas.autor.status === "trabalhando" ? `${arquivos.length} arquivo${arquivos.length === 1 ? "" : "s"} prontos · prévia atualiza sozinha` : etapas.autor.frase || "Movimento e transições",
+      status: etapas.autor.status,
+    },
+    { titulo: "Revisão", detalhe: etapas.revisor.frase || "Ajustes e consistência", status: etapas.revisor.status },
+    { titulo: "Renderização", detalhe: render && etapas.render.status === "trabalhando" ? `Quadro ${render.quadro} de ${render.total}` : etapas.render.frase || "Exportação final em alta qualidade", status: etapas.render.status },
+  ];
+
+  const regua = useMemo(() => {
+    const passo = segTotal > 60 ? 10 : 5;
+    return Array.from({ length: Math.floor(segTotal / passo) + 1 }, (_, i) => i * passo);
+  }, [segTotal]);
+  const clicarNaTrilha = (e: React.MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    ir(((e.clientX - r.left) / r.width) * total);
+  };
+  const pct = (q: number) => `${(q / total) * 100}%`;
+  const ENTRA_FALA = 4; // quadros depois do corte, como em molde/src/Video.tsx
 
   return (
     <>
-      <main className="palco">
-        <div className="centro">
-          <Previa estado={estado} projeto={projeto}>
-            {arquivo && (
-              <div className="caixa" style={{ borderColor: cor(arquivo.agente), boxShadow: `0 0 22px -6px ${cor(arquivo.agente)}` }}>
-                <span style={{ background: cor(arquivo.agente) }}>{arquivo.nome}</span>
+      <main className="estudio">
+        <section className="cartao" aria-label="Cenas">
+          <div className="cab-painel"><span>Cenas ({cenas.length})</span><ListFilter size={20} aria-hidden="true" color="var(--texto2)" /></div>
+          <div className="lista-cenas">
+            {cenas.map((c, i) => (
+              <button key={i} className="item-cena" aria-current={i === atual} onClick={() => ir(c.inicio)}>
+                <span className="n">{String(i + 1).padStart(2, "0")}</span>
+                <span className="mini" style={{ background: `linear-gradient(135deg, ${projeto.marca.cores.principal}, ${projeto.marca.cores.escura})` }}>{miniatura(i) && <img src={miniatura(i)} alt="" />}</span>
+                <span style={{ minWidth: 0 }}>
+                  <b>{c.nome.charAt(0).toUpperCase() + c.nome.slice(1).toLowerCase()}</b>
+                  <small>{mmssQ(c.inicio, fps)} - {mmssQ(c.inicio + c.dur, fps)}</small>
+                </span>
+              </button>
+            ))}
+            {!cenas.length && <p className="sub" style={{ padding: 10 }}>As cenas aparecem quando a prévia carregar.</p>}
+          </div>
+        </section>
+
+        <section className="cartao palco pontilhado" aria-label="Prévia">
+          <Previa estado={estado} projeto={projeto} ponte={ponte} controles="estudio">
+            {arquivo && <div className="desenho"><span>{arquivo}</span></div>}
+          </Previa>
+        </section>
+
+        <section className="cartao" aria-label="Estúdio ao vivo">
+          <div className="cab-painel"><span><Radio size={22} aria-hidden="true" /> Estúdio ao vivo</span></div>
+          <div className="ao-vivo">
+            {pedidos.map((p) => (
+              <div key={p.id} role="alertdialog" aria-label="Pedido de permissão" className="pedido-permissao">
+                <b>{p.agente === "revisor" ? "A revisão" : p.agente === "roteiro" ? "O roteirista" : "A animação"} quer usar {p.ferramenta}</b>
+                <code>{p.resumo}</code>
+                <div className="botoes">
+                  <button className="contorno" onClick={() => agir(`permissao/${p.id}`, { permitir: false })}>Negar</button>
+                  <button className="contorno" onClick={() => agir(`permissao/${p.id}`, { permitir: true, todos: true })}>Permitir tudo</button>
+                  <button className="lima pequeno" onClick={() => agir(`permissao/${p.id}`, { permitir: true })}>Permitir</button>
+                </div>
+              </div>
+            ))}
+            <div className="percentual">
+              <b>{percentual}%</b>
+              {ocupado && <button className="contorno" onClick={() => agir("parar")}><Square size={14} fill="currentColor" /> Parar</button>}
+            </div>
+            <div className="progresso" role="progressbar" aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso do vídeo"><i style={{ width: `${percentual}%` }} /></div>
+            {verCodigo ? (
+              <div className="codigo" aria-live="polite">
+                {[...log].reverse().map((l, i) => <div key={i}><span>{l.agente}</span> {l.texto}</div>)}
+                {!log.length && <div>Nada ainda. O código aparece aqui enquanto a IA trabalha.</div>}
+              </div>
+            ) : (
+              <ol className="passos" aria-live="polite">
+                {passos.map((p) => (
+                  <li key={p.titulo + p.status}>
+                    <span className={`sinal ${p.status}`} aria-label={p.status}>{p.status === "feito" ? <Check size={16} strokeWidth={3} /> : p.status === "erro" ? <X size={14} strokeWidth={3} /> : null}</span>
+                    <span style={{ minWidth: 0 }}><b>{p.titulo}</b><small className={p.status === "erro" ? "erro" : undefined} title={p.detalhe}>{p.detalhe}</small></span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <div className="alternar">
+              <span><Code size={22} aria-hidden="true" /> Código ao vivo</span>
+              <button className="chave" role="switch" aria-checked={verCodigo} aria-label="Código ao vivo" onClick={() => setVerCodigo(!verCodigo)} />
+            </div>
+            {fim && !fim.ok && <p className="erro" role="alert">{fim.erro}</p>}
+            {erro && <p className="erro" role="alert">{erro}</p>}
+            {!ocupado && (
+              <div className="acoes-render">
+                <button className="lima pequeno" style={{ flex: 1 }} onClick={() => agir("render")}><Video size={18} /> {pronto ? "Renderizar de novo" : "Renderizar MP4"}</button>
+                {pronto && <button className="contorno" style={{ height: 42, borderRadius: 10 }} onClick={() => agir("abrir-pasta")}><FolderOpen size={18} /> Abrir</button>}
               </div>
             )}
-          </Previa>
-        </div>
-
-        {(Object.keys(POS) as Agente[]).map((a) => {
-          const s = agentes[a];
-          return (
-            <div key={a} className="orbita vidro" style={{ left: POS[a][0], top: POS[a][1], width: 270, opacity: s.status === "aguardando" ? 0.6 : 1, boxShadow: s.status === "trabalhando" ? `0 0 0 1.5px ${cor(a)}, 0 0 26px -4px ${cor(a)}` : undefined }}>
-              <span className={`ponto${s.status === "trabalhando" ? " pulso" : ""}`} style={{ width: 10, height: 10, background: s.status === "erro" ? "#ff8a8a" : s.status === "feito" ? "var(--verde)" : cor(a), boxShadow: `0 0 10px ${cor(a)}` }} />
-              <span style={{ minWidth: 0 }}><b>{nomes[a]}</b><small>{s.status === "feito" ? `Concluído · ${s.frase}` : s.frase}</small></span>
-            </div>
-          );
-        })}
-
-        <div className="legenda" style={{ top: "calc(44% + 300px)" }} aria-live="polite">
-          <div className="rotulo" style={{ color: ativo ? cor(ativo) : fim?.ok ? "var(--verde)" : undefined }}>
-            {ativo ? `${nomes[ativo]} está trabalhando` : fim ? (fim.ok ? "Pronto" : "Parou") : "Estúdio"}
           </div>
-          <p className={fim && !fim.ok && !ativo ? "erro" : undefined}>{frase}</p>
-          {erro && <p className="erro" style={{ fontSize: 15 }}>{erro}</p>}
-        </div>
+        </section>
 
-        {pedidos.map((p) => (
-          <div key={p.id} role="alertdialog" aria-label="Pedido de permissão" className="pedido vidro">
-            <b style={{ font: "600 15px Sora, sans-serif" }}>{nomes[p.agente]} quer usar {p.ferramenta}</b>
-            <code>{p.resumo}</code>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button className="fantasma" onClick={() => agir(`permissao/${p.id}`, { permitir: false })}>Negar</button>
-              <button className="fantasma" onClick={() => agir(`permissao/${p.id}`, { permitir: true, todos: true })}>Permitir tudo neste trabalho</button>
-              <button className="claro" onClick={() => agir(`permissao/${p.id}`, { permitir: true })}>Permitir</button>
-            </div>
+        <section className="cartao linha-do-tempo" aria-label="Linha do tempo">
+          <div className="rotulo" style={{ color: "var(--texto2)" }}>{mmssQ(quadro, fps)}</div>
+          <div className="regua" onClick={clicarNaTrilha}>
+            {regua.map((s) => <span key={s} style={{ left: `${(s / segTotal) * 100}%` }}>{mmssQ(s * fps, fps)}</span>)}
+            <i className="agulha" style={{ left: pct(quadro), height: 290 }} />
           </div>
-        ))}
 
-        {verLog && (
-          <aside aria-label="Registro dos agentes" className="gaveta vidro">
-            <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
-              <b style={{ flex: 1, font: "600 15px Sora, sans-serif" }}>O que os agentes fizeram</b>
-              <button className="fantasma" aria-label="Fechar" onClick={() => setVerLog(false)}>✕</button>
-            </div>
-            <div className="linhas">
-              {[...log].reverse().map((l, i) => (
-                <div key={i}><span style={{ color: cor(l.agente) }}>{nomes[l.agente]}</span>{"\n"}{l.texto}</div>
-              ))}
-            </div>
-          </aside>
-        )}
+          <div className="rotulo"><Film size={20} aria-hidden="true" /> Vídeo</div>
+          <div className="trilha" onClick={clicarNaTrilha}>
+            {cenas.map((c, i) => (
+              <span key={i} className="bloco" title={c.nome} style={{ left: pct(c.inicio), width: pct(c.dur), backgroundImage: miniatura(i) ? `url("${miniatura(i)}")` : `linear-gradient(135deg, ${projeto.marca.cores.principal}, ${projeto.marca.cores.escura})` }} />
+            ))}
+          </div>
+
+          <div className="rotulo"><Mic size={20} aria-hidden="true" /> Narração</div>
+          <div className="trilha" onClick={clicarNaTrilha}>
+            {projeto.voz.provedor !== "nenhuma" && projeto.segundos.map((s, i) => cenas[i] && (
+              <Onda key={i} url={arquivoPublico(estado, projeto, `audio/falas/${i}.mp3`)} colunas={Math.max(8, Math.round(s * 6))} style={{ left: pct(cenas[i].inicio + ENTRA_FALA), width: pct(s * fps) }} />
+            ))}
+          </div>
+
+          <div className="rotulo"><Music size={20} aria-hidden="true" /> Música</div>
+          <div className="trilha" onClick={clicarNaTrilha}>
+            {info && <Onda url={arquivoPublico(estado, projeto, "audio/trilha.wav")} colunas={260} altura={0.6} ate={segTotal} style={{ left: 0, width: "100%" }} />}
+          </div>
+
+          <div className="rotulo"><AudioLines size={20} aria-hidden="true" /> SFX</div>
+          <div className="trilha" onClick={clicarNaTrilha}>
+            {(info?.efeitos ?? []).map((q, i) => <span key={i} className="efeito" style={{ left: pct(q) }} />)}
+          </div>
+        </section>
       </main>
-      <form className="barra vidro" onSubmit={(e) => { e.preventDefault(); agir("gerar", { ajuste }).then(() => setAjuste("")); }}>
-        <button type="button" className="fantasma" onClick={() => setVerLog(!verLog)} aria-expanded={verLog}>Registro</button>
-        <label htmlFor="ajuste" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>Pedir ajuste</label>
-        <input id="ajuste" value={ajuste} disabled={ocupado} onChange={(e) => setAjuste(e.target.value)} placeholder="Peça um ajuste: “deixa o celular girar mais devagar”" />
-        {ocupado ? (
-          <button type="button" className="claro" onClick={() => agir("parar")}>Parar</button>
-        ) : ajuste.trim() ? (
-          <button className="claro">Enviar ajuste</button>
-        ) : (
-          <>
-            {projeto.video && <button type="button" className="fantasma" onClick={() => agir("abrir-pasta")}>Abrir pasta</button>}
-            <button type="button" className="claro" onClick={() => agir("render")}>Renderizar MP4</button>
-          </>
-        )}
-      </form>
+      <div className="barra">
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          const c = cenas[atual];
+          const texto = c ? `Na cena ${atual + 1} (${c.nome}, quadros ${c.inicio} a ${c.inicio + c.dur}): ${ajuste}` : ajuste;
+          agir("gerar", { ajuste: texto }).then(() => setAjuste(""));
+        }}>
+          <Layers size={24} aria-hidden="true" />
+          <label className="oculto" htmlFor="ajuste">Pedir ajuste na cena atual</label>
+          <input id="ajuste" value={ajuste} disabled={ocupado} onChange={(e) => setAjuste(e.target.value)} placeholder={ocupado ? "Aguarde a IA terminar para pedir outro ajuste" : `Peça um ajuste na cena atual${cenas[atual] ? ` (${String(atual + 1).padStart(2, "0")})` : ""}…`} />
+        </form>
+        <button className="lima" disabled={ocupado || !ajuste.trim()} onClick={() => (document.getElementById("ajuste") as HTMLInputElement)?.form?.requestSubmit()}>Aplicar ajuste <ArrowRight size={22} /></button>
+      </div>
     </>
   );
 }

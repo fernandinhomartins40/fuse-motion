@@ -1,6 +1,6 @@
-# Fuseco Motion
+# Fusemotion
 
-App do Windows para criar vídeos motion com IA, do estilo ao MP4. É o Fuseco com outro foco: as mesmas contas do Claude Code e do Codex, o mesmo cofre de chaves, o mesmo visual.
+App do Windows para criar vídeos motion com IA, do estilo ao MP4. Produto próprio, com identidade própria (preto, painéis lisos e verde-lima `#C6FF00`, desenhada a partir de `Fusemotion-Assets-4K`). Usa as contas do Claude Code e do Codex deste PC e guarda as chaves de voz no cofre do Windows.
 
 ## Como funciona
 
@@ -28,7 +28,7 @@ App do Windows para criar vídeos motion com IA, do estilo ao MP4. É o Fuseco c
 - `npm run app`: janela do Windows (Electron)
 - `npm run check` e `npm test`
 
-Na primeira vez o app instala o Remotion na oficina (`data/oficina`, ou `%APPDATA%\fuseco-motion\oficina` no app). Leva alguns minutos.
+Na primeira vez o app instala o Remotion na oficina (`data/oficina`, ou `%APPDATA%\fuse-motion\oficina` no app). Leva alguns minutos.
 
 ## Licenças
 

@@ -3,12 +3,12 @@ import { app, BrowserWindow, shell } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-process.env.MOTION_DADOS ??= join(app.getPath("appData"), "fuseco-motion");
+process.env.MOTION_DADOS ??= join(app.getPath("appData"), "fuse-motion");
 
 app.whenReady().then(async () => {
   // dist/main.js e dist/servidor.js ficam lado a lado; o caminho em variável não deixa o esbuild juntar os dois.
   await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "servidor.js")).href);
-  const janela = new BrowserWindow({ width: 1440, height: 960, backgroundColor: "#04050a", title: "Fuseco Motion", autoHideMenuBar: true });
+  const janela = new BrowserWindow({ width: 1440, height: 960, backgroundColor: "#04050a", title: "Fusemotion", autoHideMenuBar: true });
   janela.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: "deny" };

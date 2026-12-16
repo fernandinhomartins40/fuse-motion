@@ -11,13 +11,13 @@ import { Glitch, Grao, Hud } from './ui';
 
 // Cada capítulo dura o mínimo do desenho ou a sua fala (roteiro.json) mais uma folga, o que for maior.
 const CAPITULOS: [React.FC, string, number][] = [
-  [Abertura, 'OLÁ', 90],
-  [Palavras, 'O QUE É', 120],
-  [Liquido, 'EM TEMPO REAL', 120],
-  [Celular, 'O APP', 210],
-  [Cartao, 'NA PRÁTICA', 120],
-  [Lojas, 'BAIXE', 100],
-  [Fecho, 'M2 AUTO CENTER', 90],
+  [Abertura, 'Abertura', 90],
+  [Palavras, 'O que é', 120],
+  [Liquido, 'Tempo real', 120],
+  [Celular, 'O app', 210],
+  [Cartao, 'Na prática', 120],
+  [Lojas, 'Baixe', 100],
+  [Fecho, 'Fecho', 90],
 ];
 const ENTRA_FALA = 4; // quadros depois do corte
 const FOLGA = 12;
@@ -26,6 +26,8 @@ DUR[DUR.length - 1] += 20; // o fecho fica na tela depois do site
 const INICIO = DUR.map((_, i) => DUR.slice(0, i).reduce((a, b) => a + b, 0));
 export const TOTAL = INICIO[INICIO.length - 1] + DUR[DUR.length - 1];
 const CLARO: [number, number] = [INICIO[1] + 60, INICIO[1] + 90]; // batida de fundo branco: moldura escura
+// Lidos pela tela do estúdio (previa.tsx): nome, início e duração de cada capítulo, e os quadros dos efeitos.
+export const CENAS = CAPITULOS.map(([, nome], i) => ({ nome, inicio: INICIO[i], dur: DUR[i] }));
 const FALAS = narracao.segundos.map((s, i) => [INICIO[i] + ENTRA_FALA, INICIO[i] + ENTRA_FALA + Math.ceil(s * FPS)]);
 
 // Efeitos: [quadro, arquivo, volume]
@@ -37,6 +39,8 @@ const SFX: [number, string, number][] = [
   [INICIO[5] + 18, 'sfx-pop.wav', 0.4],
   [INICIO[6] + 26, 'sfx-ding.wav', 0.35],
 ];
+
+export const EFEITOS = SFX.map(([q]) => q);
 
 const volumeTrilha = (f: number) => {
   // abaixa sob a voz, com rampa de 6 quadros

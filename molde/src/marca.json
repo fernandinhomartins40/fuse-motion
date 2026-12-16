@@ -6,5 +6,9 @@
     "clara": "#5B9BFF",
     "escura": "#0B1220",
     "fundo": "#020617"
+  },
+  "fontes": {
+    "titulos": "Anton",
+    "textos": "Inter"
   }
 }

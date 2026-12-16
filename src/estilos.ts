@@ -2,9 +2,12 @@
 // github.com/Vincentwei1021/mg-styles-15 (estilos com prompt). A "direcao" vai para a IA montar as cenas.
 // shortcut: lista fixa com 10 estilos; a Fase 2 sincroniza os 483 direto dos repositórios.
 
+export type Categoria = "produto" | "tipografia" | "3d";
+
 export interface Estilo {
   id: string;
   nome: string;
+  categoria: Categoria;
   fonte: string;
   resumo: string;
   direcao: string;
@@ -13,6 +16,7 @@ export interface Estilo {
 export const ESTILOS: Estilo[] = [
   {
     id: "lancamento-app",
+    categoria: "produto",
     nome: "Lançamento de app",
     fonte: "awesome-opus-5-5-motion-design",
     resumo: "Celular 3D com as telas do app, ícones 3D, líquido e selos das lojas. É o molde deste projeto.",
@@ -20,6 +24,7 @@ export const ESTILOS: Estilo[] = [
   },
   {
     id: "liquid-motion",
+    categoria: "3d",
     nome: "Liquid Motion",
     fonte: "mg-styles-15",
     resumo: "Formas líquidas que se juntam e se separam, cores da marca escorrendo entre as cenas.",
@@ -27,13 +32,15 @@ export const ESTILOS: Estilo[] = [
   },
   {
     id: "showreel-moldura",
-    nome: "Showreel com moldura",
+    categoria: "produto",
+    nome: "Showreel",
     fonte: "awesome-opus-5-5-motion-design",
     resumo: "Cortes rápidos dentro de uma moldura fixa, contador e marcações de câmera.",
     direcao: "Use uma moldura fixa com cantos marcados, contador de tempo e cortes secos a cada batida. Ritmo rápido.",
   },
   {
     id: "tipografia-cinetica",
+    categoria: "tipografia",
     nome: "Tipografia cinética",
     fonte: "awesome-opus-5-5-motion-design",
     resumo: "Palavras grandes que entram no ritmo da voz, uma de cada vez.",
@@ -41,46 +48,55 @@ export const ESTILOS: Estilo[] = [
   },
   {
     id: "aurora-vidro",
-    nome: "Aurora e vidro",
+    categoria: "produto",
+    nome: "Aurora",
     fonte: "mg-styles-15",
     resumo: "Luzes suaves desfocadas ao fundo e cartões de vidro por cima.",
     direcao: "Fundo com luzes desfocadas nas cores da marca que se movem devagar; conteúdo em cartões de vidro com borda clara.",
   },
   {
     id: "isometrico",
-    nome: "Isométrico 2.5D",
+    categoria: "3d",
+    nome: "Isométrico",
     fonte: "mg-styles-15",
     resumo: "Blocos isométricos que montam a cena peça por peça.",
     direcao: "Monte as cenas com blocos isométricos (perspectiva 2.5D) que sobem e se encaixam; o celular fica numa base isométrica.",
   },
   {
     id: "render-3d",
-    nome: "Render 3D",
+    categoria: "3d",
+    nome: "3D Render",
     fonte: "mg-styles-15",
     resumo: "Objetos 3D com luz de estúdio e reflexos, câmera em movimento.",
     direcao: "Dê mais peso ao 3D: câmera que orbita os objetos, luz de estúdio, reflexos e sombras suaves.",
   },
   {
     id: "hud-cyber",
-    nome: "HUD tecnológico",
+    categoria: "produto",
+    nome: "Cyberpunk",
     fonte: "mg-styles-15",
-    resumo: "Linhas de interface, números e varreduras, como uma tela de controle.",
-    direcao: "Adicione camadas de interface: linhas de mira, números que contam, varreduras e textos em JetBrains Mono.",
+    resumo: "Grade de luz, brilho neon nas cores da marca, varreduras e números de interface.",
+    direcao: "Ambiente cyberpunk: grade de luz em perspectiva, brilho neon nas cores da marca, varreduras, glitch e números de interface em JetBrains Mono.",
   },
   {
     id: "bauhaus",
-    nome: "Geométrico Bauhaus",
+    categoria: "tipografia",
+    nome: "Bauhaus",
     fonte: "mg-styles-15",
     resumo: "Círculos, quadrados e faixas de cor chapada em composição forte.",
     direcao: "Use formas geométricas chapadas (círculo, quadrado, faixa) nas cores da marca, compondo cada cena; movimentos secos.",
   },
   {
-    id: "adesivos",
-    nome: "Explicativo com adesivos",
+    id: "colagem",
+    categoria: "tipografia",
+    nome: "Colagem",
     fonte: "mg-styles-15",
-    resumo: "Elementos recortados com borda branca, como adesivos, que pulam na tela.",
-    direcao: "Os elementos entram como adesivos com borda branca grossa e sombra, com pulo elástico; tom leve e explicativo.",
+    resumo: "Recortes de papel rasgado, fotos do produto e cor chapada em camadas.",
+    direcao: "Monte as cenas como colagem: recortes de papel com borda rasgada, fotos do produto recortadas e blocos de cor da marca que entram em camadas, com leve tremido de stop motion.",
   },
 ];
 
 export const estiloPorId = (id: string) => ESTILOS.find((e) => e.id === id) ?? ESTILOS[0];
+
+/** Fontes que o vídeo carrega (molde/public/fontes). Nunca fonte com serifa. */
+export const FONTES = { titulos: ["Anton", "Inter", "JetBrains Mono"], textos: ["Inter", "JetBrains Mono"] };

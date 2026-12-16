@@ -1,4 +1,4 @@
-// Pastas, contas (lidas do Fuseco) e projetos de vídeo.
+// Pastas, contas do Claude e do Codex e projetos de vídeo.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -8,7 +8,7 @@ import { motorClaude } from "./motores/claude.js";
 import { motorCodex } from "./motores/codex.js";
 
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
-/** Onde ficam os projetos e a oficina. O app do Windows aponta para %APPDATA%\fuseco-motion. */
+/** Onde ficam os projetos e a oficina. O app do Windows aponta para %APPDATA%\fuse-motion. */
 export const DADOS = process.env.MOTION_DADOS || join(RAIZ, "data");
 /** Pasta com um node_modules para todos os vídeos (Remotion, Player, Vite); cada vídeo é uma subpasta. */
 export const OFICINA = join(DADOS, "oficina");
@@ -28,7 +28,7 @@ export function gravarJson(arquivo: string, dado: unknown): void {
 }
 export const lerJson = <T>(arquivo: string): T => JSON.parse(readFileSync(arquivo, "utf8").replace(/^﻿/, ""));
 
-// ---------- Contas: as mesmas do Fuseco ----------
+// ---------- Contas do Claude Code e do Codex neste PC ----------
 
 export interface Conta {
   id: string;
@@ -38,20 +38,33 @@ export interface Conta {
   logado: boolean;
 }
 
-/** perfis.json do Fuseco: app instalado (%APPDATA%\codefuse) ou FUSECO_DADOS. Só lê nomes e pastas, nunca credenciais. */
-export function contasDoFuseco(): Conta[] {
-  const base = process.env.FUSECO_DADOS || join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "codefuse");
-  const arquivo = join(base, "config", "perfis.json");
-  if (!existsSync(arquivo)) return [];
-  const lista = lerJson<{ id: string; nome: string; pasta: string; provedor?: Provedor }[]>(arquivo);
-  return lista
-    .map((p) => ({ id: p.id, nome: p.nome.replace(/\s+/g, " "), pasta: expandirCaminho(p.pasta), provedor: p.provedor ?? "claude" }))
-    .filter((p) => p.provedor === "claude" || p.provedor === "codex")
-    .map((p) => {
-      const motor = p.provedor === "claude" ? motorClaude : motorCodex;
-      const login = motor.arquivoLogin(p);
-      return { ...p, logado: login ? existsSync(login) : false }; // só a existência do arquivo
-    });
+const logado = (c: { id: string; pasta: string; provedor: Provedor }) => {
+  const login = (c.provedor === "claude" ? motorClaude : motorCodex).arquivoLogin(c);
+  return login ? existsSync(login) : false; // só a existência do arquivo, nunca o conteúdo
+};
+
+/**
+ * Contas que já existem no PC: as pastas padrão (~/.claude, ~/.codex) e, se houver, as contas cadastradas no
+ * Fuseco (%APPDATA%\codefuse\config\perfis.json). Só nomes e pastas, nunca credenciais.
+ */
+export function contasDoPc(): Conta[] {
+  const casa = process.env.USERPROFILE || homedir();
+  const lista: Omit<Conta, "logado">[] = [
+    { id: "claude", nome: "Claude", pasta: join(casa, ".claude"), provedor: "claude" },
+    { id: "codex", nome: "Codex", pasta: join(casa, ".codex"), provedor: "codex" },
+  ];
+  const perfis = join(process.env.FUSECO_DADOS || join(process.env.APPDATA ?? join(casa, "AppData", "Roaming"), "codefuse"), "config", "perfis.json");
+  if (existsSync(perfis))
+    for (const p of lerJson<{ id: string; nome: string; pasta: string; provedor?: Provedor }[]>(perfis)) {
+      const provedor = p.provedor ?? "claude";
+      const pasta = expandirCaminho(p.pasta);
+      if (provedor !== "claude" && provedor !== "codex") continue;
+      const igual = lista.findIndex((c) => c.pasta.toLowerCase() === pasta.toLowerCase());
+      const conta = { id: p.id, nome: p.nome.replace(/\s+/g, " "), pasta, provedor };
+      if (igual >= 0) lista[igual] = conta; // o nome dado lá é melhor que "Claude"
+      else lista.push(conta);
+    }
+  return lista.map((c) => ({ ...c, logado: logado(c) }));
 }
 
 // ---------- Projetos de vídeo ----------
@@ -61,6 +74,7 @@ export interface Marca {
   site: string;
   cores: { principal: string; clara: string; escura: string; fundo: string };
   regras: string; // ex.: "nunca fonte com serifa"
+  fontes: { titulos: string; textos: string }; // só sem serifa: FONTES em estilos.ts
 }
 
 export interface Projeto {
@@ -71,13 +85,13 @@ export interface Projeto {
   marca: Marca;
   roteiro: { falas: string[]; pronuncia: Record<string, string>; pedido: string };
   voz: { provedor: "elevenlabs" | "openai" | "nenhuma"; vozId: string };
-  equipe: { autor: string; revisor?: string }; // ids de contas do Fuseco
+  equipe: { roteiro?: string; autor: string; revisor?: string }; // ids de contasDoPc
   sessoes?: Record<string, string>; // conta -> conversa, para o ajuste continuar de onde parou
   video?: string; // último MP4 pronto
 }
 
 export const pastaProjeto = (id: string) => join(OFICINA, id);
-const arquivoProjeto = (id: string) => join(pastaProjeto(id), "fuseco-motion.json");
+const arquivoProjeto = (id: string) => join(pastaProjeto(id), "fuse-motion.json");
 
 /** Nome da pasta: minúsculas sem acento, com número se já existir. */
 export function idDoNome(nome: string, existentes: string[]): string {
@@ -100,14 +114,22 @@ export function listarProjetos(): Projeto[] {
 
 export function lerProjeto(id: string): Projeto | undefined {
   if (!/^[a-z0-9-]+$/.test(id) || !existsSync(arquivoProjeto(id))) return undefined;
-  return lerJson<Projeto>(arquivoProjeto(id));
+  const p = lerJson<Projeto>(arquivoProjeto(id));
+  p.marca.fontes ??= { titulos: "Anton", textos: "Inter" }; // projetos da primeira versão
+  return p;
+}
+
+/** Durações das falas (src/narracao.json), para os tempos do roteiro. */
+export function segundosDasFalas(id: string): number[] {
+  const arquivo = join(pastaProjeto(id), "src", "narracao.json");
+  return existsSync(arquivo) ? lerJson<{ segundos: number[] }>(arquivo).segundos : [];
 }
 
 /** Grava o projeto e o que o vídeo lê: src/marca.json e roteiro.json. */
 export function salvarProjeto(p: Projeto): void {
   const pasta = pastaProjeto(p.id);
   gravarJson(arquivoProjeto(p.id), p);
-  gravarJson(join(pasta, "src", "marca.json"), { nome: p.marca.nome, site: p.marca.site, cores: p.marca.cores });
+  gravarJson(join(pasta, "src", "marca.json"), { nome: p.marca.nome, site: p.marca.site, cores: p.marca.cores, fontes: p.marca.fontes });
   gravarJson(join(pasta, "roteiro.json"), { falas: p.roteiro.falas, pronuncia: p.roteiro.pronuncia });
 }
 

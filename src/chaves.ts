@@ -5,7 +5,7 @@ import { Entry } from "@napi-rs/keyring";
  * A chave só sai daqui para o pedido à API da voz: nunca vai para arquivo, log, resposta HTTP ou para a IA.
  */
 export type ServicoChave = "elevenlabs" | "openai";
-const entrada = (s: ServicoChave) => new Entry("fuseco-motion", `voz:${s}`);
+const entrada = (s: ServicoChave) => new Entry("fuse-motion", `voz:${s}`);
 
 export const FORMATO: Record<ServicoChave, { regex: RegExp; dica: string }> = {
   elevenlabs: { regex: /^(sk_)?[A-Za-z0-9]{32,80}$/, dica: "A chave da ElevenLabs começa com sk_." },

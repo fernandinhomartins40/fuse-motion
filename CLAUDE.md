@@ -1,8 +1,8 @@
-# Fuseco Motion
+# Fusemotion
 
-Vídeos motion feitos por IA, do estilo ao MP4. Irmão do Fuseco (`C:\FuseDev\codefuse`): reaproveita os motores do Claude e do Codex, as contas e o visual. Visão geral em `README.md`.
+Vídeos motion feitos por IA, do estilo ao MP4. Produto separado do Fuseco (`C:\FuseDev\codefuse`), com marca e visual próprios; só reaproveita de lá os motores do Claude e do Codex e a lista de contas. Visão geral em `README.md`.
 
-## Regras inegociáveis (vêm do Fuseco)
+## Regras inegociáveis (herdadas do Fuseco)
 
 1. A conta é sempre a escolhida pelo dono no passo Roteiro e voz. Nunca trocar ou escolher conta sozinho.
 2. Nunca ler, copiar ou registrar o conteúdo das credenciais. Login = só a existência do arquivo.
@@ -13,5 +13,6 @@ Vídeos motion feitos por IA, do estilo ao MP4. Irmão do Fuseco (`C:\FuseDev\co
 ## Convenções
 
 - Textos da interface em português do Brasil, frases curtas, sem "por favor" e sem exclamação.
+- Visual: seguir os desenhos de `Fusemotion-Assets-4K` (fundo #070809, painéis lisos, lima #C6FF00, Inter e Geist Mono, ícones Lucide). Nada do vidro e das órbitas do Fuseco.
 - `src/motores/` é cópia do Fuseco: ao corrigir algo lá, trazer para cá também.
 - Após implementar e validar, commit e push. Nunca commitar `data/`, chaves ou `.env`.

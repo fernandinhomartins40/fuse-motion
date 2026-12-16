@@ -1,8 +1,9 @@
 // Estúdio: voz -> autor (monta as cenas, arquivo por arquivo) -> revisor. Cada passo vira um evento para a tela,
-// que mostra a prévia recarregando a cada arquivo salvo. Regra do Fuseco: a conta é sempre a escolhida pelo dono.
+// que mostra a prévia recarregando a cada arquivo salvo. A conta é sempre a escolhida pelo dono.
 import { randomUUID } from "node:crypto";
 import { basename } from "node:path";
-import { contasDoFuseco, lerProjeto, pastaProjeto, salvarProjeto, type Conta, type Projeto } from "./config.js";
+import { contasDoPc, lerJson, lerProjeto, pastaProjeto, salvarProjeto, type Conta, type Projeto } from "./config.js";
+import { join } from "node:path";
 import { estiloPorId } from "./estilos.js";
 import type { Motor, RespostaPermissao } from "./motores/contrato.js";
 import { motorClaude } from "./motores/claude.js";
@@ -11,7 +12,7 @@ import { renderizar } from "./render.js";
 import { resumirEntrada } from "./util.js";
 import { gerarNarracao } from "./voz.js";
 
-export type Agente = "voz" | "autor" | "revisor" | "render";
+export type Agente = "roteiro" | "voz" | "autor" | "revisor" | "render";
 export type Evento =
   | { tipo: "etapa"; agente: Agente; status: "trabalhando" | "feito" | "erro"; frase: string }
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }
@@ -85,11 +86,12 @@ function promptAutor(p: Projeto): string {
     `O projeto já tem um vídeo pronto de outro cliente que serve de molde (src/Video.tsx monta os capítulos; cenas em src/cenas.tsx, src/Celular.tsx, src/Liquido.tsx, src/Lojas.tsx). Adapte tudo para este cliente e este estilo:`,
     `- Troque todos os textos, nomes e o site do cliente antigo pelos deste cliente. O número de capítulos em CAPITULOS deve ser igual ao número de falas.`,
     `- Telas do app em public/telas e logo em public/marca (use staticFile). As telas 02-inicio.png, 03-compras.png, 04-orcamentos.png e 06-revisoes.png vieram do cliente antigo: se o dono enviou outras, use as dele e apague essas; se não enviou, troque-as por telas de interface desenhadas nas cores da marca.`,
-    `- Fontes: só Anton, Inter e JetBrains Mono (já carregadas em src/fontes.ts). Nunca fonte com serifa.`,
-    `- Mantenha em src/Video.tsx os exports Video, TOTAL e Raiz e a composição com id "Video".`,
+    `- Fontes: títulos em ${p.marca.fontes.titulos}, textos em ${p.marca.fontes.textos} (já carregadas em src/fontes.ts). Nunca fonte com serifa.`,
+    `- Mantenha em src/Video.tsx os exports Video, TOTAL, CENAS (nome curto, início e duração de cada capítulo, em quadros), EFEITOS e Raiz, e a composição com id "Video": a tela do estúdio lê esses exports.`,
+    `- Dê a cada capítulo em CAPITULOS um nome curto que descreva a cena (ex.: "Abertura", "Conforto", "Fecho").`,
     `- Trabalhe uma cena de cada vez e salve o arquivo assim que a cena estiver pronta: o dono assiste a prévia mudando a cada arquivo salvo.`,
     `- No fim rode \`npx tsc --noEmit -p .\` e corrija os erros.`,
-    `- Não mexa em node_modules, fuseco-motion.json, roteiro.json nem em public/audio.`,
+    `- Não mexa em node_modules, fuse-motion.json, roteiro.json nem em public/audio.`,
   ]
     .filter((l) => l !== "")
     .join("\n");
@@ -105,17 +107,17 @@ const PROMPT_REVISOR = [
   `Responda com uma lista curta do que corrigiu.`,
 ].join("\n");
 
-async function turno(p: Projeto, agente: "autor" | "revisor", conta: Conta, texto: string, abort: AbortController, t: Trabalho) {
+async function turno(p: Projeto, agente: "roteiro" | "autor" | "revisor", conta: Conta, texto: string, abort: AbortController, t: Trabalho) {
   const motor = motorDe(conta);
   const r = await motor.executarTurno({
     texto,
     pasta: pastaProjeto(p.id),
-    sessaoId: agente === "autor" ? p.sessoes?.[conta.id] : undefined,
+    sessaoId: agente === "revisor" ? undefined : p.sessoes?.[`${agente}:${conta.id}`],
     conta,
     sinal: abort.signal,
     eventos: {
       sessao: (s) => {
-        if (agente === "autor") p.sessoes = { ...p.sessoes, [conta.id]: s };
+        if (agente !== "revisor") p.sessoes = { ...p.sessoes, [`${agente}:${conta.id}`]: s };
       },
       texto: (tx) => emitir(p.id, { tipo: "log", agente, texto: tx }),
       parcial: (tx) => emitir(p.id, { tipo: "parcial", agente, texto: tx }),
@@ -152,13 +154,13 @@ export async function gerar(id: string, ajuste?: string): Promise<void> {
   const t: Trabalho = { abort: new AbortController(), permissoes: new Map() };
   trabalhos.set(id, t);
   historico.set(id, []);
-  const contas = contasDoFuseco();
+  const contas = contasDoPc();
   const autor = contas.find((c) => c.id === p.equipe.autor);
   const revisor = contas.find((c) => c.id === p.equipe.revisor);
   let atual: Agente = "voz";
   try {
     if (!autor) throw new Error("Escolha a conta que monta as cenas em Roteiro e voz.");
-    if (!autor.logado) throw new Error(`A conta ${autor.nome} está sem login. Entre nela pelo Fuseco.`);
+    if (!autor.logado) throw new Error(`A conta ${autor.nome} está sem login. Entre nela pelo Claude Code ou pelo Codex.`);
     if (!ajuste) {
       emitir(id, { tipo: "etapa", agente: "voz", status: "trabalhando", frase: p.voz.provedor === "nenhuma" ? "Calculando os tempos sem voz…" : "Gerando a narração…" });
       const seg = await gerarNarracao(p, (i, tx) => emitir(id, { tipo: "log", agente: "voz", texto: `fala ${i + 1}: ${tx}` }));
@@ -205,6 +207,41 @@ export async function render(id: string): Promise<void> {
   } catch (e) {
     emitir(id, { tipo: "etapa", agente: "render", status: "erro", frase: (e as Error).message });
     emitir(id, { tipo: "fim", ok: false, erro: (e as Error).message });
+  } finally {
+    trabalhos.delete(id);
+  }
+}
+
+/** O roteirista reescreve roteiro.json a pedido do dono; as falas novas voltam para o projeto. */
+export async function ajustarRoteiro(id: string, pedido: string): Promise<void> {
+  const p = lerProjeto(id);
+  if (!p || trabalhos.has(id)) return;
+  const t: Trabalho = { abort: new AbortController(), permissoes: new Map() };
+  trabalhos.set(id, t);
+  historico.set(id, []);
+  try {
+    const conta = contasDoPc().find((c) => c.id === (p.equipe.roteiro ?? p.equipe.autor)); // sem conta própria: a mesma da animação
+    if (!conta?.logado) throw new Error("Escolha uma conta com login para o roteiro.");
+    emitir(id, { tipo: "etapa", agente: "roteiro", status: "trabalhando", frase: "Reescrevendo o roteiro…" });
+    const texto = [
+      `Você é o roteirista de um vídeo vertical curto de ${p.marca.nome}${p.marca.site ? ` (site ${p.marca.site})` : ""}.`,
+      `O roteiro está em roteiro.json, no campo "falas": uma frase curta por cena, falada pelo locutor. Hoje são ${p.roteiro.falas.length} cenas.`,
+      p.roteiro.pedido ? `Briefing do vídeo: ${p.roteiro.pedido}` : "",
+      `Pedido do dono agora: ${pedido}`,
+      `Edite só o campo "falas" de roteiro.json (pode mudar o número de cenas, de 3 a 12). Frases curtas, em português do Brasil, com o nome da marca escrito exatamente assim: ${p.marca.nome}. Não mexa em nenhum outro arquivo.`,
+    ].filter(Boolean).join("\n");
+    await turno(p, "roteiro", conta, texto, t.abort, t);
+    const novo = lerJson<{ falas?: unknown }>(join(pastaProjeto(id), "roteiro.json"));
+    const falas = Array.isArray(novo.falas) ? novo.falas.map(String).map((f) => f.trim()).filter(Boolean).slice(0, 20) : [];
+    if (!falas.length) throw new Error("O roteirista deixou o roteiro vazio.");
+    p.roteiro.falas = falas;
+    salvarProjeto(p);
+    emitir(id, { tipo: "etapa", agente: "roteiro", status: "feito", frase: `${falas.length} cenas` });
+    emitir(id, { tipo: "fim", ok: true });
+  } catch (e) {
+    const erro = t.abort.signal.aborted ? "Parado." : (e as Error).message;
+    emitir(id, { tipo: "etapa", agente: "roteiro", status: "erro", frase: erro });
+    emitir(id, { tipo: "fim", ok: false, erro });
   } finally {
     trabalhos.delete(id);
   }

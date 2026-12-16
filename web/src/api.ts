@@ -1,5 +1,5 @@
 // Tipos e chamadas ao servidor local (src/servidor.ts).
-export interface Estilo { id: string; nome: string; fonte: string; resumo: string; direcao: string }
+export interface Estilo { id: string; nome: string; categoria: "produto" | "tipografia" | "3d"; fonte: string; resumo: string; direcao: string }
 export interface Conta { id: string; nome: string; provedor: "claude" | "codex"; logado: boolean }
 export interface Estado {
   oficina: "pronta" | "instalando" | "erro";
@@ -9,22 +9,24 @@ export interface Estado {
   chaves: { elevenlabs: boolean; openai: boolean };
   vozPadrao: { elevenlabs: string; openai: string };
   estilos: Estilo[];
+  fontes: { titulos: string[]; textos: string[] };
   projetos: { id: string; nome: string; estilo: string; video: boolean }[];
 }
 export interface Projeto {
   id: string;
   nome: string;
   estilo: string;
-  marca: { nome: string; site: string; cores: { principal: string; clara: string; escura: string; fundo: string }; regras: string };
+  marca: { nome: string; site: string; cores: { principal: string; clara: string; escura: string; fundo: string }; regras: string; fontes: { titulos: string; textos: string } };
   roteiro: { falas: string[]; pronuncia: Record<string, string>; pedido: string };
   voz: { provedor: "elevenlabs" | "openai" | "nenhuma"; vozId: string };
-  equipe: { autor: string; revisor?: string };
+  equipe: { roteiro?: string; autor: string; revisor?: string };
   video?: string;
   telas: string[];
   logos: string[];
+  segundos: number[];
   trabalhando: boolean;
 }
-export type Agente = "voz" | "autor" | "revisor" | "render";
+export type Agente = "roteiro" | "voz" | "autor" | "revisor" | "render";
 export type Evento =
   | { tipo: "etapa"; agente: Agente; status: "trabalhando" | "feito" | "erro"; frase: string }
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }
@@ -54,3 +56,9 @@ export const emBase64 = (f: File) =>
     l.onerror = () => falha(l.error);
     l.readAsDataURL(f);
   });
+
+/** Endereço de um arquivo do projeto no servidor da prévia (public/...). */
+export const arquivoPublico = (e: Estado, p: { id: string }, caminho: string) => `${e.previa}/${p.id}/public/${caminho}`;
+
+/** Segundos em mm:ss. */
+export const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

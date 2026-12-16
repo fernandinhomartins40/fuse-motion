@@ -1,12 +1,12 @@
-// Servidor local do Fuseco Motion: só em 127.0.0.1, como o Fuseco. Porta 4778 (o Fuseco usa 4777).
+// Servidor local do Fusemotion: só em 127.0.0.1. Porta 4778 (4777 é do Fuseco, que pode estar aberto junto).
 import { spawn, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import express from "express";
 import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves.js";
-import { contasDoFuseco, criarProjeto, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, salvarProjeto, type Projeto } from "./config.js";
-import { ESTILOS } from "./estilos.js";
-import { gerar, ouvir, parar, render, responderPermissao, trabalhando } from "./estudio.js";
+import { contasDoPc, criarProjeto, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { ESTILOS, FONTES } from "./estilos.js";
+import { ajustarRoteiro, gerar, ouvir, parar, render, responderPermissao, trabalhando } from "./estudio.js";
 import { hostLocal, origemLocal } from "./origem.js";
 import { VOZ_PADRAO } from "./voz.js";
 
@@ -72,10 +72,11 @@ app.get("/api/estado", (_req, res) => {
     oficina,
     erroOficina: oficina === "erro" ? erroOficina : undefined,
     previa: `http://127.0.0.1:${PORTA_PREVIA}`,
-    contas: contasDoFuseco().map(({ id, nome, provedor, logado }) => ({ id, nome, provedor, logado })),
+    contas: contasDoPc().map(({ id, nome, provedor, logado }) => ({ id, nome, provedor, logado })),
     chaves: { elevenlabs: !!lerChave("elevenlabs"), openai: !!lerChave("openai") },
     vozPadrao: VOZ_PADRAO,
     estilos: ESTILOS,
+    fontes: FONTES,
     projetos: listarProjetos().map((p) => ({ id: p.id, nome: p.nome, estilo: p.estilo, video: !!p.video })),
   });
 });
@@ -83,20 +84,24 @@ app.get("/api/estado", (_req, res) => {
 app.post("/api/projetos", (req, res) => {
   const nome = String(req.body?.nome ?? "").trim().slice(0, 80);
   if (!nome) return void res.status(400).json({ erro: "Dê um nome ao vídeo." });
-  const contas = contasDoFuseco().filter((c) => c.logado);
+  const contas = contasDoPc().filter((c) => c.logado);
   const p = criarProjeto(nome, {
     estilo: ESTILOS[0].id,
-    marca: { nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa." },
+    marca: { nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa.", fontes: { titulos: "Anton", textos: "Inter" } },
     roteiro: { falas: [`Conheça ${nome}.`, "Tudo o que você precisa, na palma da sua mão.", `${nome}. Baixe agora.`], pronuncia: {}, pedido: "" },
     voz: { provedor: lerChave("elevenlabs") ? "elevenlabs" : "nenhuma", vozId: VOZ_PADRAO.elevenlabs },
-    equipe: { autor: (contas.find((c) => c.provedor === "codex") ?? contas[0])?.id ?? "", revisor: contas.find((c) => c.provedor === "claude")?.id },
+    equipe: {
+      roteiro: contas.find((c) => c.provedor === "claude")?.id,
+      autor: (contas.find((c) => c.provedor === "codex") ?? contas[0])?.id ?? "",
+      revisor: contas.find((c) => c.provedor === "claude")?.id,
+    },
   });
   res.json(p);
 });
 
 app.get("/api/projetos/:id", (req, res) => {
   const p = projetoOu404(req.params.id, res);
-  if (p) res.json({ ...p, telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca"), trabalhando: trabalhando(p.id) });
+  if (p) res.json({ ...p, telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca"), segundos: segundosDasFalas(p.id), trabalhando: trabalhando(p.id) });
 });
 
 const cor = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
@@ -108,7 +113,9 @@ app.put("/api/projetos/:id", (req, res) => {
   if (b.marca) {
     const cores = b.marca.cores ?? {};
     if (!["principal", "clara", "escura", "fundo"].every((k) => cor(cores[k]))) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
-    p.marca = { nome: String(b.marca.nome ?? "").slice(0, 80), site: String(b.marca.site ?? "").slice(0, 120), cores, regras: String(b.marca.regras ?? "").slice(0, 2000) };
+    const f = b.marca.fontes ?? {};
+    const fontes = { titulos: FONTES.titulos.includes(f.titulos) ? f.titulos : "Anton", textos: FONTES.textos.includes(f.textos) ? f.textos : "Inter" };
+    p.marca = { nome: String(b.marca.nome ?? "").slice(0, 80), site: String(b.marca.site ?? "").slice(0, 120), cores, regras: String(b.marca.regras ?? "").slice(0, 2000), fontes };
   }
   if (b.roteiro) {
     const falas = (Array.isArray(b.roteiro.falas) ? b.roteiro.falas : []).map(String).map((f: string) => f.trim()).filter(Boolean).slice(0, 20);
@@ -117,7 +124,8 @@ app.put("/api/projetos/:id", (req, res) => {
     p.roteiro = { falas, pronuncia, pedido: String(b.roteiro.pedido ?? "").slice(0, 4000) };
   }
   if (b.voz && ["elevenlabs", "openai", "nenhuma"].includes(b.voz.provedor)) p.voz = { provedor: b.voz.provedor, vozId: String(b.voz.vozId ?? "").slice(0, 60) };
-  if (b.equipe) p.equipe = { autor: String(b.equipe.autor ?? ""), revisor: b.equipe.revisor ? String(b.equipe.revisor) : undefined };
+  const opcional = (v: unknown) => (v ? String(v) : undefined);
+  if (b.equipe) p.equipe = { roteiro: opcional(b.equipe.roteiro), autor: String(b.equipe.autor ?? ""), revisor: opcional(b.equipe.revisor) };
   salvarProjeto(p);
   res.json(p);
 });
@@ -157,6 +165,16 @@ app.post("/api/projetos/:id/gerar", (req, res) => {
   if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
   const ajuste = typeof req.body?.ajuste === "string" && req.body.ajuste.trim() ? req.body.ajuste.trim().slice(0, 4000) : undefined;
   void gerar(p.id, ajuste);
+  res.json({ ok: true });
+});
+
+app.post("/api/projetos/:id/roteiro", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const pedido = String(req.body?.pedido ?? "").trim().slice(0, 4000);
+  if (!pedido) return void res.status(400).json({ erro: "Escreva o que mudar no roteiro." });
+  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
+  void ajustarRoteiro(p.id, pedido);
   res.json({ ok: true });
 });
 
@@ -210,7 +228,7 @@ app.use(express.static(web));
 app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(web, "index.html")));
 
 prepararOficina();
-const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fuseco Motion em http://127.0.0.1:${PORTA}`));
+const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fusemotion em http://127.0.0.1:${PORTA}`));
 const sair = () => {
   vite?.kill();
   servidor.close();
