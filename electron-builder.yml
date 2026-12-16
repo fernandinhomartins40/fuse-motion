@@ -19,6 +19,10 @@ extraResources:
   - from: oficina
     to: oficina
     filter: ["**/*"]
+  # Entrada própria: o electron-builder ignora em silêncio o node_modules dentro de uma pasta copiada.
+  - from: oficina/node_modules
+    to: oficina/node_modules
+    filter: ["**/*"]
 # Binários nativos, o claude.exe do SDK e o codex.exe precisam existir fora do asar para serem executados.
 asarUnpack:
   - node_modules/@anthropic-ai/**
