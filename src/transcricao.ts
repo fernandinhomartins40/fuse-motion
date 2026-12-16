@@ -47,14 +47,17 @@ parentPort.on("message", ({ id, amostras, taxa }) => {
     const s = rec.createStream();
     s.acceptWaveform({ samples: amostras, sampleRate: taxa });
     rec.decode(s);
-    parentPort.postMessage({ id, texto: rec.getResult(s).text.trim() });
+    const r = rec.getResult(s);
+    parentPort.postMessage({ id, texto: r.text.trim(), tokens: r.tokens, tempos: r.timestamps });
   } catch (e) {
     parentPort.postMessage({ id, erro: String((e && e.message) || e) });
   }
 });
 `;
 
-type Resposta = { id: number; texto?: string; erro?: string };
+type Resposta = { id: number; texto?: string; tokens?: string[]; tempos?: number[]; erro?: string };
+/** Texto e, para cortar vídeo, cada pedaço de palavra com o segundo em que começa (Fusemotion). */
+export interface Ouvido { texto: string; tokens: string[]; tempos: number[] }
 
 export function criarTranscritor(pastaModelos = pastaModelosPadrao()) {
   const dir = join(pastaModelos, NOME_MODELO);
@@ -63,7 +66,7 @@ export function criarTranscritor(pastaModelos = pastaModelosPadrao()) {
   let erro: string | undefined;
   let worker: Promise<Worker> | null = null;
   let seq = 0;
-  const pendentes = new Map<number, { resolve: (t: string) => void; reject: (e: Error) => void }>();
+  const pendentes = new Map<number, { resolve: (t: Ouvido) => void; reject: (e: Error) => void }>();
 
   const faltando = () => ARQUIVOS.filter((a) => !existsSync(join(dir, a)));
 
@@ -169,7 +172,7 @@ export function criarTranscritor(pastaModelos = pastaModelosPadrao()) {
             const p = pendentes.get(r.id);
             pendentes.delete(r.id);
             if (r.erro !== undefined) p?.reject(new Error(`Falha na transcrição: ${r.erro}`));
-            else p?.resolve(r.texto ?? "");
+            else p?.resolve({ texto: r.texto ?? "", tokens: r.tokens ?? [], tempos: r.tempos ?? [] });
           });
           resolve(w);
         } else {
@@ -195,20 +198,26 @@ export function criarTranscritor(pastaModelos = pastaModelosPadrao()) {
   }
 
   async function transcrever(amostras: Float32Array, taxa = 16000): Promise<Transcricao> {
-    const w = await carregar();
-    if (amostras.length === 0) return { texto: "", ms: 0 };
     const t0 = performance.now();
+    const { texto } = await ouvir(amostras, taxa);
+    return { texto, ms: Math.round(performance.now() - t0) };
+  }
+
+  /** Como transcrever, com o tempo de cada pedaço de palavra já descontada a folga. */
+  async function ouvir(amostras: Float32Array, taxa = 16000): Promise<Ouvido> {
+    const w = await carregar();
+    if (amostras.length === 0) return { texto: "", tokens: [], tempos: [] };
     const id = ++seq;
     // 0,3 s de silêncio nas pontas: sem ele o Parakeet erra mais a primeira palavra de trechos curtos ("Fuseco").
     const folga = Math.round(taxa * 0.3);
     const comFolga = new Float32Array(amostras.length + 2 * folga);
     comFolga.set(amostras, folga);
     // O sherpa reamostra sozinho quando a taxa difere da featConfig (16 kHz).
-    const texto = await new Promise<string>((resolve, reject) => {
+    const r = await new Promise<Ouvido>((resolve, reject) => {
       pendentes.set(id, { resolve, reject });
       w.postMessage({ id, amostras: comFolga, taxa });
     });
-    return { texto, ms: Math.round(performance.now() - t0) };
+    return { ...r, tempos: r.tempos.map((t) => Math.max(0, t - 0.3)) };
   }
 
   async function descarregar(): Promise<void> {
@@ -219,7 +228,7 @@ export function criarTranscritor(pastaModelos = pastaModelosPadrao()) {
   }
 
   // carregar() pré-aquece o modelo (ex.: ao subir o servidor) para a primeira fala não pagar o carregamento.
-  return { pasta: dir, estadoModelo, baixarModelo, carregar, transcrever, descarregar };
+  return { pasta: dir, estadoModelo, baixarModelo, carregar, transcrever, ouvir, descarregar };
 }
 
 export type Transcritor = ReturnType<typeof criarTranscritor>;

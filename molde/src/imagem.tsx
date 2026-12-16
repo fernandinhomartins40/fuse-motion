@@ -1,31 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { getRemotionEnvironment, Img, staticFile } from 'remotion';
+import React, { useState } from 'react';
+import { Img, staticFile } from 'remotion';
+import { useChegou } from './clipe';
 import { C, MONO } from './tema';
 
 /**
  * Imagem gerada pela IA de imagens (public/imagens/<nome>, PNG sem fundo). Pedida em imagens.json.
- * Na prévia, enquanto o arquivo não existe, mostra um espaço reservado e confere de novo a cada 2,5 s.
- * No render as imagens já existem; se faltar alguma, a cena sai sem ela em vez de quebrar.
+ * Na prévia, enquanto o arquivo não existe, mostra um espaço reservado. No render, se faltar, a cena sai sem ela.
  */
 export const Imagem: React.FC<{ nome: string; style?: React.CSSProperties }> = ({ nome, style }) => {
   const src = staticFile(`imagens/${nome}`);
-  const renderizando = getRemotionEnvironment().isRendering;
-  const [pronta, setPronta] = useState(renderizando);
+  const pronta = useChegou(src, 'image/');
   const [falhou, setFalhou] = useState(false);
-  useEffect(() => {
-    if (renderizando) return;
-    let vivo = true;
-    let t: ReturnType<typeof setTimeout>;
-    const ver = () =>
-      fetch(src, { method: 'HEAD', cache: 'no-store' })
-        .then((r) => (r.ok && (r.headers.get('content-type') ?? '').startsWith('image/') ? vivo && setPronta(true) : Promise.reject()))
-        .catch(() => vivo && (t = setTimeout(ver, 2500)));
-    ver();
-    return () => {
-      vivo = false;
-      clearTimeout(t);
-    };
-  }, [src, renderizando]);
   if (falhou) return null;
   if (!pronta)
     return (

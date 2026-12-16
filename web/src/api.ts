@@ -13,14 +13,18 @@ export interface Estado {
   previa: string;
   contas: Conta[];
   equipe: Equipe;
-  chaves: { elevenlabs: boolean; openai: boolean };
+  chaves: { elevenlabs: boolean; openai: boolean; higgsfield: boolean };
   vozPadrao: { elevenlabs: string; openai: string };
   estilos: Estilo[];
   pacotes: Pacote[];
   galeria: string; // pasta das prévias no site: <id>.mp4 e <id>.webp
   fontes: string[]; // nomes do Google Fonts sem serifa (src/fontes.ts)
-  projetos: { id: string; nome: string; estilo: string; video: boolean }[];
+  projetos: { id: string; nome: string; estilo: string; video: boolean; marcaId?: string }[];
+  marcas: MarcaSalva[];
 }
+/** Marca de cliente guardada na biblioteca (src/marcas.ts). */
+export interface MarcaSalva { id: string; nome: string; cores: { principal: string; clara: string; escura: string; fundo: string }; logo?: string; videos: number }
+
 export interface Projeto {
   id: string;
   nome: string;
@@ -31,12 +35,14 @@ export interface Projeto {
   equipe: Equipe;
   cenas: boolean[]; // uma por cena, true = a IA já criou; vazio = ainda não gerado
   video?: string;
+  marcaId?: string;
+  videos: { arquivo: string; segundos: number; fala?: { de: number; ate: number; texto: string }[] }[]; // vídeos gravados pelo dono
   telas: string[];
   logos: string[];
   segundos: number[];
   trabalhando: boolean;
 }
-export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "revisor" | "render";
+export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "clipes" | "revisor" | "render";
 export type Evento =
   | { tipo: "etapa"; agente: Agente; status: "trabalhando" | "feito" | "erro"; frase: string }
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }

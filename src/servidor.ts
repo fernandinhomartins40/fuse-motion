@@ -1,16 +1,19 @@
 // Servidor local do Fusemotion: só em 127.0.0.1. Porta 4778 (4777 é do Fuseco, que pode estar aberto junto).
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { basename, extname, join } from "node:path";
 import express from "express";
 import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves.js";
 import { transcreverNaNuvem } from "./nuvem.js";
 import { criarTranscritor } from "./transcricao.js";
 import { cenasDoProjeto } from "./cenas.js";
-import { criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerJson, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, instalandoAntigravity, instalarAntigravity, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, temAntigravity, usarAchada } from "./contas.js";
 import { atualizarEstilos, atualizarPremium, estilos, liberado, listarPacotes } from "./estilos.js";
 import { atualizarFontes, fontesNoProjeto, nomesDasFontes } from "./fontes.js";
+import { aplicarMarca, apagarMarca, arquivoDaMarca, listarMarcas, salvarMarcaDoProjeto } from "./marcas.js";
+import { analisarGravados, EXTENSOES, type Gravado } from "./gravados.js";
 import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
 import { entrar, estadoLicenca, pedirAoSite, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
 import { hostLocal, origemLocal } from "./origem.js";
@@ -226,18 +229,41 @@ app.get("/api/estado", async (_req, res) => {
     previa: `http://127.0.0.1:${PORTA_PREVIA}`,
     contas: listarContas().map(({ pasta: _, ...c }) => c),
     equipe: equipePadrao(),
-    chaves: { elevenlabs: !!lerChave("elevenlabs"), openai: !!lerChave("openai") },
+    chaves: { elevenlabs: !!lerChave("elevenlabs"), openai: !!lerChave("openai"), higgsfield: !!lerChave("higgsfield") },
     vozPadrao: VOZ_PADRAO,
     // A direção dos premium não sai daqui: a tela só precisa saber se está liberado.
     estilos: estilos().map(({ direcao: _, ...e }) => ({ ...e, liberado: liberado({ ...e, direcao: _ }) })),
     pacotes: listarPacotes(),
     galeria: `${enderecoSite()}/estilos`,
     fontes: nomesDasFontes(),
-    projetos: listarProjetos().map((p) => ({ id: p.id, nome: p.nome, estilo: p.estilo, video: !!p.video })),
+    projetos: listarProjetos().map((p) => ({ id: p.id, nome: p.nome, estilo: p.estilo, video: !!p.video, marcaId: p.marcaId })),
+    marcas: listarMarcas(listarProjetos()),
   });
 });
 
-app.post("/api/projetos", (req, res) => {
+// ---------- Marcas dos clientes ----------
+app.get("/api/marcas/:id/:pasta/:nome", (req, res) => {
+  const arquivo = arquivoDaMarca(req.params.id, req.params.pasta, req.params.nome);
+  if (!arquivo || !existsSync(arquivo)) return void res.status(404).end();
+  res.sendFile(arquivo);
+});
+app.post("/api/marcas", (req, res) => {
+  const p = projetoOu404(String(req.body?.projeto ?? ""), res);
+  if (p) res.json({ marcaId: salvarMarcaDoProjeto(p) });
+});
+app.delete("/api/marcas/:id", (req, res) => {
+  apagarMarca(req.params.id);
+  res.json({ ok: true });
+});
+app.post("/api/projetos/:id/marca", async (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Espere a IA terminar para trocar a marca." });
+  if (!(await aplicarMarca(p, String(req.body?.marca ?? "")))) return void res.status(404).json({ erro: "Marca não encontrada." });
+  res.json({ ok: true });
+});
+
+app.post("/api/projetos", async (req, res) => {
   const nome = String(req.body?.nome ?? "").trim().slice(0, 80);
   if (!nome) return void res.status(400).json({ erro: "Dê um nome ao vídeo." });
   const p = criarProjeto(nome, {
@@ -247,12 +273,14 @@ app.post("/api/projetos", (req, res) => {
     voz: { provedor: lerChave("elevenlabs") ? "elevenlabs" : "nenhuma", vozId: VOZ_PADRAO.elevenlabs },
     equipe: equipePadrao(), // a que o dono definiu em Contas e equipe
   });
+  // Vídeo de um cliente já cadastrado: já nasce com a marca dele.
+  if (req.body?.marca) await aplicarMarca(p, String(req.body.marca));
   res.json(p);
 });
 
 app.get("/api/projetos/:id", (req, res) => {
   const p = projetoOu404(req.params.id, res);
-  if (p) res.json({ ...p, equipe: equipeDe(p), cenas: cenasDoProjeto(p.id), telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca"), segundos: segundosDasFalas(p.id), trabalhando: trabalhando(p.id) });
+  if (p) res.json({ ...p, equipe: equipeDe(p), cenas: cenasDoProjeto(p.id), telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca"), videos: gravadosDe(p.id), segundos: segundosDasFalas(p.id), trabalhando: trabalhando(p.id) });
 });
 
 const lerEquipe = (e: Record<string, unknown>) => {
@@ -308,6 +336,40 @@ app.post("/api/projetos/:id/arquivos", (req, res) => {
   if (troca && troca !== nome) rmSync(join(dir, troca), { force: true });
   res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
 });
+// ---------- Vídeos gravados pelo dono: chegam em pedaço contínuo (podem ter centenas de MB) ----------
+const gravadosDe = (id: string): Gravado[] => {
+  const indice = join(pastaProjeto(id), "videos.json");
+  try {
+    return existsSync(indice) ? lerJson<Gravado[]>(indice) : [];
+  } catch {
+    return [];
+  }
+};
+app.post("/api/projetos/:id/videos", async (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const nome = basename(String(req.query.nome ?? "")).replace(/[^\w.-]+/g, "-").slice(-80);
+  if (!EXTENSOES.test(nome)) return void res.status(400).json({ erro: "Envie o vídeo em MP4, MOV ou WEBM." });
+  const dir = join(pastaProjeto(p.id), "public", "videos");
+  mkdirSync(dir, { recursive: true });
+  const temp = join(dir, `.${nome}.parte`);
+  try {
+    await pipeline(req, createWriteStream(temp));
+    renameSync(temp, join(dir, nome));
+    res.json({ videos: await analisarGravados(pastaProjeto(p.id), transcritor) });
+  } catch {
+    rmSync(temp, { force: true });
+    if (!res.headersSent) res.status(500).json({ erro: "O vídeo não chegou inteiro ou não abriu. Tente de novo." });
+  }
+});
+app.delete("/api/projetos/:id/videos/:nome", async (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const nome = gravadosDe(p.id).find((g) => g.arquivo === req.params.nome)?.arquivo;
+  if (nome) rmSync(join(pastaProjeto(p.id), "public", "videos", nome), { force: true });
+  res.json({ videos: await analisarGravados(pastaProjeto(p.id), transcritor) });
+});
+
 app.delete("/api/projetos/:id/arquivos/:pasta/:nome", (req, res) => {
   const p = projetoOu404(req.params.id, res);
   if (!p) return;

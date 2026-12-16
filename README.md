@@ -20,6 +20,9 @@ App do Windows para criar vídeos motion com IA, do estilo ao MP4. O render roda
 - `src/contas.ts`: contas de IA com login próprio e a equipe (roteiro, animação, imagens e revisão).
 - `src/fontes.ts`: fontes sem serifa do Google Fonts, baixadas para dentro de cada vídeo.
 - `src/transcricao.ts` e `src/nuvem.ts`: ditado por voz (no PC com o Parakeet, ou pela chave da OpenAI).
+- `src/marcas.ts`: marcas dos clientes (biblioteca em `<DADOS>/marcas`), aplicadas a cada vídeo novo.
+- `src/gravados.ts`: vídeos gravados pelo dono: duração, fotos e fala com tempos em `videos.json`, para a IA cortar.
+- `src/clipes.ts`: clipes gerados no Higgsfield (Kling 3.0) com a chave do cofre; a IA só pede em `clipes.json`.
 - `web/src/Agentes.tsx`: cursores 3D dos agentes por cima da prévia (`scripts/cursores.py` desenha os PNGs).
 - `src/estudio.ts`: voz, autor e revisor, com eventos ao vivo (SSE) e pedidos de permissão na tela.
 - `src/render.ts`: render com o Remotion e masterização do áudio (-16 dB RMS).

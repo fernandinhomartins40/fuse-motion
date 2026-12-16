@@ -28,6 +28,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
   const [passo, setPasso] = useState(0);
   const [erro, setErro] = useState("");
   const [nome, setNome] = useState("");
+  const [marcaNova, setMarcaNova] = useState(""); // marca de cliente do vídeo novo
   const [contas, setContas] = useState<boolean>(); // sem valor = ainda não mexeu: abre sozinha se não houver IA conectada
   const salvando = useRef<number>();
 
@@ -78,7 +79,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
   };
   const criar = async () => {
     try {
-      const p = await api<{ id: string }>("/projetos", "POST", { nome });
+      const p = await api<{ id: string }>("/projetos", "POST", { nome, marca: marcaNova || undefined });
       setNome("");
       carregarEstado();
       await abrir(p.id, 0);
@@ -129,26 +130,47 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
             <form className="barra barra-inicio" onSubmit={(e) => { e.preventDefault(); criar(); }}>
               <label className="caixa-pedido">
                 <span className="oculto">Nome do vídeo</span>
-                <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do produto ou do cliente, ex.: Sonic One" />
+                <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do vídeo, ex.: Promoção de dezembro" />
+                {estado.marcas.length > 0 && (
+                  <select className="marca-nova" aria-label="Marca do cliente" value={marcaNova} onChange={(e) => setMarcaNova(e.target.value)}>
+                    <option value="">Marca nova</option>
+                    {estado.marcas.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                  </select>
+                )}
               </label>
               <button className="lima" disabled={!nome.trim()}>Novo vídeo <ArrowRight size={22} /></button>
             </form>
             {erro && <p className="erro" role="alert">{erro}</p>}
             {!estado.contas.some((c) => c.logado) && <p className="aviso">Nenhuma IA conectada. <button onClick={() => setContas(true)}>Entrar no Claude ou no ChatGPT</button></p>}
-            <div className="projetos">
-              {estado.projetos.map((p) => (
-                <button key={p.id} className="cartao" onClick={() => abrir(p.id, p.video ? 3 : 0)}>
-                  <b>{p.nome}</b>
-                  <small>{p.video ? "Vídeo pronto" : estado.estilos.find((e) => e.id === p.estilo)?.nome}</small>
-                </button>
+            {/* Vídeos agrupados por cliente: quem faz vídeo para vários clientes acha cada um no seu grupo. */}
+            {[...estado.marcas.map((m) => ({ m, lista: estado.projetos.filter((p) => p.marcaId === m.id) })), { m: undefined, lista: estado.projetos.filter((p) => !estado.marcas.some((m) => m.id === p.marcaId)) }]
+              .filter((g) => g.lista.length || g.m)
+              .map(({ m, lista }) => (
+                <section key={m?.id ?? "sem"} className="grupo-marca" aria-label={m?.nome ?? "Outros vídeos"}>
+                  {(m || estado.marcas.length > 0) && (
+                    <h2>
+                      {m?.logo ? <img src={`/api/marcas/${m.id}/marca/${encodeURIComponent(m.logo)}`} alt="" /> : <i style={{ background: m?.cores.principal ?? "var(--texto3)" }} />}
+                      {m?.nome ?? "Outros vídeos"}
+                      {m && <button className="link" onClick={() => { setMarcaNova(m.id); document.querySelector<HTMLInputElement>(".barra-inicio input")?.focus(); }}>+ Vídeo</button>}
+                    </h2>
+                  )}
+                  <div className="projetos">
+                    {lista.map((p) => (
+                      <button key={p.id} className="cartao" onClick={() => abrir(p.id, p.video ? 3 : 0)}>
+                        <b>{p.nome}</b>
+                        <small>{p.video ? "Vídeo pronto" : estado.estilos.find((e) => e.id === p.estilo)?.nome}</small>
+                      </button>
+                    ))}
+                    {!lista.length && <p className="sub">Nenhum vídeo desta marca ainda.</p>}
+                  </div>
+                </section>
               ))}
-            </div>
           </div>
         </main>
       ) : passo === 0 ? (
         <PassoEstilo estado={estado} projeto={projeto} mudar={mudar} proximo={() => ir(1)} recarregar={carregarEstado} />
       ) : passo === 1 ? (
-        <PassoMarca estado={estado} projeto={projeto} mudar={mudar} setProjeto={setProjeto} proximo={() => ir(2)} />
+        <PassoMarca estado={estado} projeto={projeto} mudar={mudar} setProjeto={setProjeto} proximo={() => ir(2)} recarregar={carregarEstado} />
       ) : passo === 2 ? (
         <PassoRoteiro estado={estado} projeto={projeto} mudar={mudar} recarregar={() => abrir(projeto.id)} abrirContas={() => setContas(true)}
           gerar={async () => {

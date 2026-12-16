@@ -14,7 +14,7 @@ type Item = Extract<Evento, { tipo: "mensagem" | "etapa" | "log" }>;
 // "ia" acompanha o que a IA está fazendo; número = o dono escolheu ver esta cena.
 type Vista = "ia" | "video" | number;
 
-const NOME: Record<Agente, string> = { roteiro: "Roteiro", voz: "Narração", autor: "Animação", imagens: "Imagens", revisor: "Revisão", render: "Vídeo final" };
+const NOME: Record<Agente, string> = { roteiro: "Roteiro", voz: "Narração", autor: "Animação", imagens: "Imagens", clipes: "Clipes", revisor: "Revisão", render: "Vídeo final" };
 // Quanto cada etapa pesa no percentual.
 const PESO = { voz: 10, autor: 60, revisor: 15, render: 15 } as const;
 const CONTINUAR = "Continue de onde parou: termine as cenas que ainda estão em rascunho.";
@@ -216,7 +216,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           {ocupado && <div className="progresso" role="progressbar" aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso do vídeo"><i style={{ width: `${percentual}%` }} /></div>}
           {ocupado && trabalhando !== "roteiro" && (
             <ol className="etapas" aria-label="Etapas do vídeo">
-              {(["voz", "autor", ...(projeto.equipe.imagens ? ["imagens" as const] : []), ...(projeto.equipe.revisor ? ["revisor" as const] : []), "render"] as Agente[]).map((a) => {
+              {(["voz", "autor", ...(projeto.equipe.imagens ? ["imagens" as const] : []), ...(estado.chaves.higgsfield ? ["clipes" as const] : []), ...(projeto.equipe.revisor ? ["revisor" as const] : []), "render"] as Agente[]).map((a) => {
                 const s = etapas[a]?.status ?? "aguardando";
                 return (
                   <li key={a} className={s}>

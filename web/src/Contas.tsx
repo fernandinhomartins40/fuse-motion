@@ -192,11 +192,11 @@ export function Contas({ estado, licenca, sair, fechar, recarregar }: { estado: 
   );
 }
 
-/** Chaves das vozes: vão direto para o cofre do Windows e nunca voltam para a tela. */
+/** Chaves das vozes e do Higgsfield: vão direto para o cofre do Windows e nunca voltam para a tela nem para a IA. */
 function Vozes({ estado, recarregar }: { estado: Estado; recarregar: () => void }) {
-  const [valores, setValores] = useState({ elevenlabs: "", openai: "" });
+  const [valores, setValores] = useState({ elevenlabs: "", openai: "", higgsfield: "" });
   const [erro, setErro] = useState("");
-  const agir = async (s: "elevenlabs" | "openai", metodo: "PUT" | "DELETE") => {
+  const agir = async (s: "elevenlabs" | "openai" | "higgsfield", metodo: "PUT" | "DELETE") => {
     try {
       await api(`/chaves/${s}`, metodo, metodo === "PUT" ? { chave: valores[s] } : undefined);
       setValores({ ...valores, [s]: "" });
@@ -208,14 +208,14 @@ function Vozes({ estado, recarregar }: { estado: Estado; recarregar: () => void 
   };
   return (
     <section className="cartao bloco-conta" aria-labelledby="t-vozes">
-      <h2 id="t-vozes"><i>3</i> Voz da narração <small>opcional</small></h2>
-      {(["elevenlabs", "openai"] as const).map((s) => (
+      <h2 id="t-vozes"><i>3</i> Voz e vídeo por IA <small>opcional</small></h2>
+      {(["elevenlabs", "openai", "higgsfield"] as const).map((s) => (
         <form key={s} className="voz" onSubmit={(e) => { e.preventDefault(); void agir(s, "PUT"); }}>
-          <label htmlFor={`chave-${s}`}>{s === "openai" ? "OpenAI" : "ElevenLabs"}</label>
+          <label htmlFor={`chave-${s}`} title={s === "higgsfield" ? "Gera clipes de vídeo (Kling 3.0) quando a cena precisa de filmagem. Chave em open.higgsfield.ai, cobrança pelo saldo da sua conta." : undefined}>{s === "openai" ? "OpenAI" : s === "higgsfield" ? "Higgsfield" : "ElevenLabs"}</label>
           {estado.chaves[s] ? (
             <><span className="guardada"><Check size={16} /> Chave guardada no cofre do Windows</span><button type="button" className="link" onClick={() => agir(s, "DELETE")}>Remover</button></>
           ) : (
-            <><input id={`chave-${s}`} type="password" autoComplete="off" value={valores[s]} placeholder={s === "openai" ? "Chave sk-…" : "Chave sk_…"} onChange={(e) => setValores({ ...valores, [s]: e.target.value })} /><button className="contorno" disabled={!valores[s]}>Guardar</button></>
+            <><input id={`chave-${s}`} type="password" autoComplete="off" value={valores[s]} placeholder={s === "openai" ? "Chave sk-…" : s === "higgsfield" ? "id:segredo" : "Chave sk_…"} onChange={(e) => setValores({ ...valores, [s]: e.target.value })} /><button className="contorno" disabled={!valores[s]}>Guardar</button></>
           )}
         </form>
       ))}

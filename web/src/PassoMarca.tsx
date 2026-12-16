@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRight, Droplet, Eye, Folder, Plus, RefreshCw, Smartphone, Sparkles, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Droplet, Eye, Folder, Plus, RefreshCw, Save, Smartphone, Sparkles, Trash2, Upload } from "lucide-react";
 import { api, arquivoPublico, emBase64, type Estado, type Projeto } from "./api";
 import { Microfone } from "./Microfone";
 import { Previa, usePrevia } from "./Previa";
@@ -14,7 +14,7 @@ const ARQUIVO_FONTE: Record<string, string> = { Anton: "Anton-Regular.ttf", Inte
 const pareceSite = (t: string) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(t.trim());
 
 /** Passo 2: arquivos, paleta e fontes à esquerda; a prévia com a marca aplicada à direita. */
-export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; setProjeto: (p: Projeto) => void; proximo: () => void }) {
+export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo, recarregar }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; setProjeto: (p: Projeto) => void; proximo: () => void; recarregar: () => void }) {
   const ponte = usePrevia();
   const m = projeto.marca;
   const entrada = useRef<HTMLInputElement>(null);
@@ -25,6 +25,32 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo }: { es
   const [enviando, setEnviando] = useState("");
   const [pedido, setPedido] = useState("");
   const marca = (parcial: Partial<Projeto["marca"]>) => mudar({ marca: { ...m, ...parcial } });
+  const [aviso, setAviso] = useState("");
+  const salva = estado.marcas.find((x) => x.id === projeto.marcaId);
+  /** Usa uma marca da biblioteca neste vídeo: troca dados, logo, telas e fontes. */
+  const usarMarca = async (id: string) => {
+    if (!id || !confirm("Trocar a marca deste vídeo? Logo, telas, cores e fontes passam a ser as da marca escolhida.")) return;
+    try {
+      await api(`/projetos/${projeto.id}`, "PUT", projeto);
+      await api(`/projetos/${projeto.id}/marca`, "POST", { marca: id });
+      setProjeto(await api<Projeto>(`/projetos/${projeto.id}`));
+      setVersao(Date.now());
+      recarregar();
+    } catch (e) {
+      setAviso((e as Error).message);
+    }
+  };
+  const guardarMarca = async () => {
+    try {
+      await api(`/projetos/${projeto.id}`, "PUT", projeto);
+      const { marcaId } = await api<{ marcaId: string }>("/marcas", "POST", { projeto: projeto.id });
+      setProjeto({ ...projeto, marcaId });
+      setAviso(salva ? "Marca atualizada. Os próximos vídeos dela já saem assim." : "Marca salva. Escolha ela ao criar os próximos vídeos.");
+      recarregar();
+    } catch (e) {
+      setAviso((e as Error).message);
+    }
+  };
 
   // A logo vai para public/marca (nome com "logo"); o resto para public/telas.
   const enviar = async (arquivos: FileList | null, troca?: { n: string; pasta: string }) => {
@@ -75,6 +101,17 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo }: { es
         <section className="coluna" aria-labelledby="t-marca">
           <h1 className="titulo" id="t-marca">Identidade da marca</h1>
           <p className="sub">Defina os ativos da marca que vão guiar o estilo, o roteiro e a produção.</p>
+          <div className="marca-cliente">
+            <label><span>Marca do cliente</span>
+              <select value={salva?.id ?? ""} onChange={(e) => void usarMarca(e.target.value)}>
+                <option value="">{salva ? "Escolha outra marca" : "Marca só deste vídeo"}</option>
+                {estado.marcas.filter((x) => x.id !== salva?.id).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+                {salva && <option value={salva.id} disabled>{salva.nome}</option>}
+              </select>
+            </label>
+            <button className="contorno" onClick={() => void guardarMarca()}><Save size={16} /> {salva ? `Atualizar ${salva.nome}` : "Salvar como marca do cliente"}</button>
+            {aviso && <small role="status">{aviso}</small>}
+          </div>
           <div className="dupla">
             <label className="campo-linha"><span className="oculto">Nome da marca</span><input value={m.nome} placeholder="Nome, exatamente como aparece" onChange={(e) => marca({ nome: e.target.value })} /></label>
             <label className="campo-linha"><span className="oculto">Site</span><input value={m.site} placeholder="Site, ex.: sonic.com.br" onChange={(e) => marca({ site: e.target.value })} /></label>

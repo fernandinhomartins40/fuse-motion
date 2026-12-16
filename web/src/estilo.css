@@ -442,3 +442,28 @@ h2.secao small { margin-left: auto; font-size: 14px; font-weight: 400; color: va
 .etapas li.feito { color: var(--texto2); }
 .etapas li.erro { border-color: var(--erro); color: var(--erro); }
 .cursor-ia .rotulo.esquerda { left: auto; right: 4px; top: 50px; }
+
+/* Marcas dos clientes */
+.marca-nova { height: 40px; max-width: 200px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 10px; background: var(--campo); font-size: 15px; }
+.grupo-marca { margin-top: 26px; }
+.grupo-marca h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 -14px; font-size: 18px; }
+.grupo-marca h2 img { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; background: var(--campo); }
+.grupo-marca h2 i { width: 14px; height: 14px; border-radius: 50%; }
+.grupo-marca h2 .link { margin-left: auto; font-size: 14px; }
+.marca-cliente { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 12px; background: var(--painel); }
+.marca-cliente label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px; font-size: 14px; color: var(--texto2); }
+.marca-cliente select { flex: 1; height: 38px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 9px; background: var(--campo); color: var(--texto); }
+.marca-cliente .contorno { height: 38px; font-size: 14px; }
+.marca-cliente small { flex-basis: 100%; color: var(--lima); }
+
+/* Vídeos gravados pelo dono (Gravados.tsx) */
+.gravados { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding: 14px 16px; }
+.gravados-cab { display: flex; align-items: center; gap: 10px; }
+.gravados-cab > span { flex: 1; display: flex; align-items: center; gap: 8px; }
+.gravados-cab small { color: var(--texto2); font-size: 13px; }
+.gravados-cab .contorno { height: 36px; font-size: 14px; }
+.gravados .sub { margin: 0; font-size: 14px; }
+.gravado { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--borda2); border-radius: 10px; }
+.gravado > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gravado b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gravado small { color: var(--texto2); font-size: 12.5px; }

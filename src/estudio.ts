@@ -6,6 +6,8 @@ import { basename, join } from "node:path";
 import { cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas } from "./cenas.js";
 import { atualizarProjeto, gravarJson, lerJson, lerProjeto, pastaProjeto, type Projeto } from "./config.js";
 import { equipeDe, listarContas, motorDe, type Conta } from "./contas.js";
+import { lerChave } from "./chaves.js";
+import { clipesQueFaltam, gerarClipe } from "./clipes.js";
 import { estiloPorId } from "./estilos.js";
 import type { RespostaPermissao } from "./motores/contrato.js";
 import { comandoLivre } from "./permissao.js";
@@ -13,7 +15,7 @@ import { renderizar } from "./render.js";
 import { resumirEntrada } from "./util.js";
 import { gerarNarracao } from "./voz.js";
 
-export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "revisor" | "render";
+export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "clipes" | "revisor" | "render";
 export type Evento =
   | { tipo: "etapa"; agente: Agente; status: "trabalhando" | "feito" | "erro"; frase: string }
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }
@@ -104,8 +106,9 @@ const FALA_COM_O_DONO =
 const REGRAS_DE_TRABALHO =
   "- Grave arquivos só com a ferramenta de edição. No terminal, use só comandos simples de leitura dentro desta pasta (Get-Content, Get-ChildItem, rg), sem variáveis, blocos { } nem redirecionamento: outros comandos são recusados. Se um for recusado, siga por outro caminho sem perguntar ao dono.";
 
-function promptAutor(p: Projeto, comImagens: boolean): string {
+function promptAutor(p: Projeto, comImagens: boolean, comClipes: boolean): string {
   const estilo = estiloPorId(p.estilo);
+  const gravados = existsSync(join(pastaProjeto(p.id), "videos.json")) ? lerJson<{ arquivo: string; segundos: number; fala?: unknown[]; quadros?: string[] }[]>(join(pastaProjeto(p.id), "videos.json")) : [];
   return [
     `Você é o diretor de motion deste vídeo vertical (1080x1920, 30 fps) feito em Remotion. A pasta atual é o projeto do vídeo.`,
     `Cliente: ${p.marca.nome}. Site: ${p.marca.site || "(sem site)"}.`,
@@ -123,6 +126,18 @@ function promptAutor(p: Projeto, comImagens: boolean): string {
     comImagens
       ? `- Quando uma cena pedir uma imagem que não dá para fazer bem com código (foto de produto, objeto realista, personagem, ilustração detalhada), não desenhe: acrescente o pedido em imagens.json, uma lista [{"arquivo": "nome-curto.png", "descricao": "o que a imagem mostra, em detalhes"}], e use <Imagem nome="nome-curto.png" style={...} /> de src/imagem.tsx. Outra IA gera o PNG sem fundo e ele aparece sozinho. No máximo 6 imagens no vídeo; o resto (formas, ícones, textos, gráficos) faça com código.`
       : `- Faça tudo com código (formas, ícones, textos, gráficos, as telas e a logo enviadas). Não use imagem da internet.`,
+    gravados.length
+      ? [
+          `- O dono gravou ${gravados.length === 1 ? "um vídeo" : `${gravados.length} vídeos`} (public/videos: ${gravados.map((g) => `${g.arquivo}, ${g.segundos} s`).join("; ")}). Eles são o centro deste vídeo: a fala e a imagem são dele, o seu trabalho é cortar e pôr o motion por cima.`,
+          `  Em videos.json está a fala de cada vídeo com o segundo em que cada frase começa e termina${gravados.some((g) => g.fala) ? "" : " (sem a fala, porque o modelo de voz não está baixado: corte pela duração e pelos começos e fins mortos)"}. Use para cortar pausas longas, erros, repetições, "é…", "tipo" e os começos e fins sem fala.`,
+          `  Em cada cena use <OffthreadVideo src={staticFile('videos/ARQUIVO')} trimBefore={quadro inicial} trimAfter={quadro final} /> com o som ligado (30 quadros por segundo), cobrindo a tela (objectFit cover). Cada fala do roteiro vira um trecho do vídeo; o minimo da cena é a duração do trecho em quadros.`,
+          `  Antes de montar, olhe as fotos de cada vídeo (pasta quadros: começo, meio e fim) para ver onde está a pessoa e o que aparece.`,
+          `  Por cima: legenda grande das palavras ditas no ritmo da fala, títulos curtos, a marca, setas e destaques, zoom suave nos momentos fortes e transição em cada corte para o pulo não aparecer. Nunca tampe o rosto da pessoa com texto. Legenda sempre legível sobre qualquer fundo: texto claro com contorno escuro grosso, ou dentro de uma caixa na cor da marca.`,
+        ].join("\n")
+      : "",
+    comClipes
+      ? `- Quando uma cena pedir filmagem de verdade (pessoa, lugar, produto em uso, movimento real) que não dá para animar com código, peça um clipe: acrescente em clipes.json uma lista [{"arquivo": "nome-curto.mp4", "descricao": "o que acontece, enquadramento, câmera e luz", "segundos": de 3 a 15}] e use <Clipe nome="nome-curto.mp4" style={...} /> de src/clipe.tsx dentro de uma <Sequence>. O clipe chega vertical e sem som. No máximo 3 clipes no vídeo, porque cada um custa saldo do dono; o motion por cima (textos, marca, transições) continua sendo seu.`
+      : "",
     `- src/cenas/index.ts e src/Video.tsx já juntam as cenas, as falas, a trilha e os sons de corte: não mude. O que fica por cima do vídeo inteiro (grão, moldura, transições) vai em src/camada.tsx.`,
     `- Peças prontas: src/ui.tsx (textos animados, ícones, grão), src/tema.ts (cores C, fontes PESADA, LEVE, MONO e UI, mola) e os exemplos de src/exemplos (celular 3D com as telas, líquido, lojas, cartão). Os exemplos são de um app fictício: aproveite a técnica e troque todo texto e ícone pelo que este cliente vende. Se o cliente não tem app, não mostre celular nem selo de loja.`,
     `- Telas em public/telas e logo em public/marca (use staticFile). As telas tela-1.png a tela-4.png são do exemplo: só use as que o dono enviou.`,
@@ -277,16 +292,19 @@ export async function gerar(id: string, ajuste?: string): Promise<void> {
       }
     };
     if (!ajuste) {
-      emitir(id, { tipo: "etapa", agente: "voz", status: "trabalhando", frase: p.voz.provedor === "nenhuma" ? "Calculando os tempos sem voz…" : "Gerando a narração…" });
+      // Com vídeo gravado, a voz é a da pessoa no vídeo: a narração por cima ficaria duplicada.
+      const comGravado = existsSync(join(pastaProjeto(id), "videos.json")) && lerJson<unknown[]>(join(pastaProjeto(id), "videos.json")).length > 0;
+      const narrar: Projeto = comGravado ? { ...p, voz: { provedor: "nenhuma", vozId: "" } } : p;
+      emitir(id, { tipo: "etapa", agente: "voz", status: "trabalhando", frase: comGravado ? "Usando a voz do seu vídeo…" : p.voz.provedor === "nenhuma" ? "Calculando os tempos sem voz…" : "Gerando a narração…" });
       prepararCenas(id, p.roteiro.falas);
       p.sessoes = { ...p.sessoes, [`autor:${autor.id}`]: "" }; // vídeo novo, conversa nova
-      const seg = await gerarNarracao(p, (i, tx) => emitir(id, { tipo: "log", agente: "voz", texto: `fala ${i + 1}: ${tx}` }));
-      emitir(id, { tipo: "etapa", agente: "voz", status: "feito", frase: `${seg.length} falas · ${seg.reduce((a, b) => a + b, 0).toFixed(1)} s` });
+      const seg = await gerarNarracao(narrar, (i, tx) => emitir(id, { tipo: "log", agente: "voz", texto: `fala ${i + 1}: ${tx}` }));
+      emitir(id, { tipo: "etapa", agente: "voz", status: "feito", frase: comGravado ? "Voz do seu vídeo" : `${seg.length} falas · ${seg.reduce((a, b) => a + b, 0).toFixed(1)} s` });
       if (t.abort.signal.aborted) throw new Error("Parado.");
     }
     atual = "autor";
     emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: ajuste ? "Fazendo o seu pedido…" : "Criando as cenas…" });
-    await turno(p, "autor", autor, ajuste ?? promptAutor(p, !!deImagens), t);
+    await turno(p, "autor", autor, ajuste ?? promptAutor(p, !!deImagens, !!lerChave("higgsfield")), t);
     const semCena = cenasDoProjeto(id).flatMap((pronta, i) => (pronta ? [] : [i + 1]));
     if (!ajuste && semCena.length) await turno(p, "autor", autor, `Faltam cenas, ainda em rascunho: ${semCena.map((n) => `src/cenas/cena-${n}.tsx`).join(", ")}. Crie agora, uma de cada vez.`, t);
     emitir(id, { tipo: "etapa", agente: "autor", status: "feito", frase: ajuste ? "Pedido feito" : "Cenas prontas" });
@@ -299,6 +317,24 @@ export async function gerar(id: string, ajuste?: string): Promise<void> {
       await turno(p, "imagens", deImagens, promptImagens(faltam), t);
       const sobraram = imagensQueFaltam(pastaProjeto(id)).length;
       emitir(id, { tipo: "etapa", agente: "imagens", status: "feito", frase: sobraram ? `${faltam.length - sobraram} de ${faltam.length} imagens prontas` : "Imagens prontas" });
+    }
+    // Clipes do Higgsfield: o próprio Fusemotion gera com a chave do cofre; a IA só pediu. Um clipe que falha não derruba o vídeo.
+    const clipes = lerChave("higgsfield") ? clipesQueFaltam(pastaProjeto(id)) : [];
+    if (clipes.length) {
+      atual = "clipes";
+      emitir(id, { tipo: "etapa", agente: "clipes", status: "trabalhando", frase: `Gerando ${clipes.length} ${clipes.length === 1 ? "clipe" : "clipes"} de vídeo no Higgsfield…` });
+      let prontos = 0;
+      for (const c of clipes) {
+        try {
+          await gerarClipe(pastaProjeto(id), c, t.abort.signal);
+          prontos++;
+          emitir(id, { tipo: "mensagem", agente: "clipes", texto: `Clipe pronto: ${c.descricao.slice(0, 120)}` });
+        } catch (e) {
+          if (t.abort.signal.aborted) throw e;
+          emitir(id, { tipo: "mensagem", agente: "clipes", texto: (e as Error).message });
+        }
+      }
+      emitir(id, { tipo: "etapa", agente: "clipes", status: "feito", frase: `${prontos} de ${clipes.length} clipes prontos` });
     }
     if (revisor && !ajuste) {
       atual = "revisor";
@@ -326,9 +362,16 @@ export async function render(id: string): Promise<void> {
   try {
     emitir(id, { tipo: "etapa", agente: "render", status: "trabalhando", frase: "Renderizando o MP4…" });
     let ultimo = 0;
-    const video = await renderizar(id, (quadro, total) => {
+    const avancar = (quadro: number, total: number) => {
       if (Math.abs(quadro - ultimo) >= 10 || quadro === total) emitir(id, { tipo: "render", quadro: (ultimo = quadro), total });
-    }, t.abort.signal);
+    };
+    // O navegador do render às vezes perde um arquivo na primeira tentativa: tenta uma segunda vez antes de desistir.
+    const video = await renderizar(id, avancar, t.abort.signal).catch((e) => {
+      if (t.abort.signal.aborted) throw e;
+      emitir(id, { tipo: "log", agente: "render", texto: `primeira tentativa falhou · ${(e as Error).message.slice(0, 300)}` });
+      ultimo = 0;
+      return renderizar(id, avancar, t.abort.signal);
+    });
     atualizarProjeto(id, { video });
     emitir(id, { tipo: "etapa", agente: "render", status: "feito", frase: "Vídeo pronto, áudio masterizado" });
     emitir(id, { tipo: "fim", ok: true, video });

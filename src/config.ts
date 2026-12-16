@@ -72,6 +72,7 @@ export interface Projeto {
   equipe: { roteiro?: string; autor: string; revisor?: string; imagens?: string }; // ids de contas.ts; imagens só ChatGPT
   sessoes?: Record<string, string>; // conta -> conversa, para o ajuste continuar de onde parou
   video?: string; // último MP4 pronto
+  marcaId?: string; // marca do cliente na biblioteca (marcas.ts)
 }
 
 export const pastaProjeto = (id: string) => join(OFICINA, id);

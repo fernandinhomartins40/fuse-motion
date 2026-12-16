@@ -3,6 +3,7 @@ import { ArrowDown, ArrowRight, ArrowUp, AudioLines, GripVertical, LoaderCircle,
 import { api, arquivoPublico, mmss, type Estado, type Evento, type Projeto } from "./api";
 import { PAPEIS, servePara } from "./Contas";
 import { IconeIa } from "./IconeIa";
+import { Gravados } from "./Gravados";
 import { Microfone } from "./Microfone";
 import { Onda } from "./Onda";
 
@@ -115,6 +116,7 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
                 : <button className="lima pequeno" disabled={!ideia.trim() || status.startsWith("…")}>{status.startsWith("…") ? <><LoaderCircle size={16} className="girando" /> Escrevendo…</> : "Criar roteiro"}</button>}
             </div>
           </form>
+          <Gravados projeto={projeto} recarregar={recarregar} />
           <ol className="cartao cenas-lista" style={{ listStyle: "none", margin: "20px 0 0" }} aria-label="Cenas">
             {r.falas.map((f, i) => (
               <li key={i} className={`cena${alvo === i && arrastada !== undefined ? " alvo" : ""}`}
@@ -148,6 +150,7 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
 
         <aside className="cartao lado">
           <h2>Narração</h2>
+          {projeto.videos.length > 0 && <p className="sub" style={{ fontSize: 14 }}>Este vídeo usa a voz do seu vídeo gravado. A narração fica desligada.</p>}
           {semChave && <p className="aviso">Falta a chave da {servico === "openai" ? "OpenAI" : "ElevenLabs"}.<button onClick={abrirContas}>Colocar a chave</button></p>}
           <label className="campo-linha">
             <AudioLines size={24} aria-hidden="true" />
