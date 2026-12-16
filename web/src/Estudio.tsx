@@ -30,6 +30,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const [pedidos, setPedidos] = useState<Extract<Evento, { tipo: "permissao" }>[]>([]);
   const [render, setRender] = useState<{ quadro: number; total: number }>();
   const [ocupado, setOcupado] = useState(projeto.trabalhando);
+  const [parando, setParando] = useState(false);
   const [falha, setFalha] = useState("");
   const [vista, setVista] = useState<Vista>("ia");
   const [linha, setLinha] = useState(false);
@@ -74,6 +75,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
         setOcupado(e.trabalhando);
       } else if (e.tipo === "fim") {
         setOcupado(false);
+        setParando(false);
         setPedidos([]);
         setFalha(e.ok ? "" : e.erro ?? "A IA parou.");
         setCenas((l) => l.map((c) => ({ ...c, ativa: false })));
@@ -198,7 +200,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           <div>
             <b>{ocupado ? (trabalhando ? etapas[trabalhando]?.frase || "Trabalhando…" : "Trabalhando…") : falha ? "Parou antes do fim" : gerado ? "Conversa com a IA" : "Pronto para criar"}</b>
             {ocupado && <span className="pct">{percentual}%</span>}
-            {ocupado ? <button className="contorno" onClick={() => agir("parar")}><Square size={12} fill="currentColor" /> Parar</button>
+            {ocupado ? <button className="contorno" disabled={parando} onClick={() => { setParando(true); void agir("parar"); }}><Square size={12} fill="currentColor" /> {parando ? "Parando…" : "Parar"}</button>
               : itens.length > 0 && <button className="icone-btn" aria-pressed={detalhes} aria-label="Detalhes do trabalho" title="Detalhes do trabalho" onClick={() => setDetalhes(!detalhes)}><Code size={18} /></button>}
           </div>
           {ocupado && <div className="progresso" role="progressbar" aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso do vídeo"><i style={{ width: `${percentual}%` }} /></div>}
