@@ -57,11 +57,18 @@ export function estadoLicenca() {
   return { exigida: licencaExigida(), ativa: !licencaExigida() || !!meu, email: meu?.email, licencaAte: meu?.licencaAte, validoAte: meu?.validoAte, erro: meu ? undefined : ultimoErro || undefined };
 }
 
-async function pedir(rota: string, corpo: object): Promise<{ passe?: string; erro?: string; status: number }> {
+async function pedir(rota: string, corpo: object): Promise<{ passe?: string; erro?: string; status: number; [k: string]: unknown }> {
   const base = enderecoSite();
   if (!base) return { erro: "Servidor de licenças não configurado nesta versão.", status: 0 };
   const r = await fetch(`${base}${rota}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(15_000) });
   return { status: r.status, ...((await r.json().catch(() => ({}))) as object) };
+}
+
+/** Pedido ao site em nome desta licença: o passe vai junto para o servidor saber quem é. */
+export async function pedirAoSite<T = Record<string, unknown>>(rota: string, corpo: object): Promise<T & { erro?: string; status: number }> {
+  const passe = ler("licenca:passe");
+  if (!passe) return { erro: "Entre com a sua licença para comprar.", status: 401 } as T & { erro?: string; status: number };
+  return (await pedir(rota, { ...corpo, passe })) as T & { erro?: string; status: number };
 }
 
 export async function entrar(email: string, senha: string): Promise<string | undefined> {

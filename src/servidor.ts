@@ -9,10 +9,10 @@ import { criarTranscritor } from "./transcricao.js";
 import { cenasDoProjeto } from "./cenas.js";
 import { criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, instalandoAntigravity, instalarAntigravity, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, temAntigravity, usarAchada } from "./contas.js";
-import { atualizarEstilos, estilos } from "./estilos.js";
+import { atualizarEstilos, atualizarPremium, estilos, liberado, listarPacotes } from "./estilos.js";
 import { atualizarFontes, fontesNoProjeto, nomesDasFontes } from "./fontes.js";
 import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
-import { entrar, estadoLicenca, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
+import { entrar, estadoLicenca, pedirAoSite, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
 import { hostLocal, origemLocal } from "./origem.js";
 import { VOZ_PADRAO } from "./voz.js";
 
@@ -144,6 +144,34 @@ app.put("/api/equipe", (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Pacotes de estilos premium: compra com Pix dentro do app ----------
+app.post("/api/pacotes/comprar", async (req, res) => {
+  const { pacote, nome, cpfCnpj } = req.body ?? {};
+  try {
+    const r = await pedirAoSite<{ pedido?: string }>("/api/comprar-pacote", { pacote: String(pacote ?? ""), nome: String(nome ?? "").slice(0, 120), cpfCnpj: String(cpfCnpj ?? "").slice(0, 20) });
+    if (!r.pedido) return void res.status(r.status >= 400 ? r.status : 502).json({ erro: r.erro ?? "Não foi possível criar o Pix." });
+    res.json({ pedido: r.pedido });
+  } catch {
+    res.status(502).json({ erro: "Sem conexão com o site do Fusemotion." });
+  }
+});
+app.get("/api/pacotes/pedido", async (req, res) => {
+  const id = String(req.query.id ?? "");
+  if (!/^[\w-]{10,60}$/.test(id)) return void res.status(400).json({ erro: "Pedido inválido." });
+  try {
+    const r = await fetch(`${enderecoSite()}/api/pedido?id=${id}`, { signal: AbortSignal.timeout(15_000) });
+    const d = (await r.json()) as { pago?: boolean; erro?: string };
+    // Pago: passe novo (com o pacote) e as direções dos estilos que ele libera.
+    if (d.pago) {
+      await renovarPasse();
+      await atualizarPremium();
+    }
+    res.status(r.status).json(d);
+  } catch {
+    res.status(502).json({ erro: "Sem conexão com o site do Fusemotion." });
+  }
+});
+
 // ---------- Ditado: o dono fala e o texto entra no campo ----------
 // Com a chave da OpenAI, transcreve pela internet; sem ela (ou se falhar), no PC com o modelo baixado a pedido.
 const transcritor = criarTranscritor();
@@ -200,7 +228,9 @@ app.get("/api/estado", async (_req, res) => {
     equipe: equipePadrao(),
     chaves: { elevenlabs: !!lerChave("elevenlabs"), openai: !!lerChave("openai") },
     vozPadrao: VOZ_PADRAO,
-    estilos: estilos(),
+    // A direção dos premium não sai daqui: a tela só precisa saber se está liberado.
+    estilos: estilos().map(({ direcao: _, ...e }) => ({ ...e, liberado: liberado({ ...e, direcao: _ }) })),
+    pacotes: listarPacotes(),
     galeria: `${enderecoSite()}/estilos`,
     fontes: nomesDasFontes(),
     projetos: listarProjetos().map((p) => ({ id: p.id, nome: p.nome, estilo: p.estilo, video: !!p.video })),
@@ -235,7 +265,7 @@ app.put("/api/projetos/:id", async (req, res) => {
   const p = projetoOu404(req.params.id, res);
   if (!p) return;
   const b = req.body ?? {};
-  if (typeof b.estilo === "string" && estilos().some((e) => e.id === b.estilo)) p.estilo = b.estilo;
+  if (typeof b.estilo === "string" && estilos().some((e) => e.id === b.estilo && liberado(e))) p.estilo = b.estilo;
   if (b.marca) {
     const cores = b.marca.cores ?? {};
     if (!["principal", "clara", "escura", "fundo"].every((k) => cor(cores[k]))) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
@@ -374,9 +404,9 @@ app.use(express.static(web));
 app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(web, "index.html")));
 
 prepararOficina();
-void renovarPasse();
+void renovarPasse().then(atualizarPremium);
 void atualizarFontes();
-setInterval(() => (void renovarPasse(), void atualizarEstilos(), void atualizarFontes()), 6 * 3600e3).unref();
+setInterval(() => (void renovarPasse().then(atualizarPremium), void atualizarEstilos(), void atualizarFontes()), 6 * 3600e3).unref();
 const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fusemotion em http://127.0.0.1:${PORTA}`));
 const sair = () => {
   cancelarLogin();

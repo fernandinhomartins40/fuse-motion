@@ -85,6 +85,7 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
           systemPrompt: { type: "preset", preset: "claude_code", append: IDIOMA }, // o dono só lê português
           settings: { language: "Português do Brasil" },
           pathToClaudeCodeExecutable: acharClaude(),
+          settingsDelivery: "initialize", // o Claude embutido (2.1.348) lê as opções pela conexão, não pela linha de comando
           // MCP do codefuse: as ferramentas dele rodam sem pedido no painel (o turno de mídia pede o que precisar).
           // Grafo de código (stdio, só leitura): consultas liberadas como as do codefuse.
           ...((op.mcp || op.grafo) && {

@@ -16,14 +16,18 @@ App do Windows para criar vídeos motion com IA, do estilo ao MP4. O render roda
 
 - `src/servidor.ts`: servidor local em 127.0.0.1:4778, com o Vite da prévia em 127.0.0.1:4779.
 - `src/licenca.ts`: login da licença anual. O passe assinado fica no cofre do Windows e vale offline por até 14 dias.
-- `src/motores/`: motores do Claude (Claude Agent SDK) e do Codex (`codex app-server`).
+- `src/motores/`: motores do Claude (Claude Agent SDK), do Codex (`codex app-server`) e do Antigravity (`agy acp`, instalado à parte pelo instalador oficial do Google).
+- `src/contas.ts`: contas de IA com login próprio e a equipe (roteiro, animação, imagens e revisão).
+- `src/fontes.ts`: fontes sem serifa do Google Fonts, baixadas para dentro de cada vídeo.
+- `src/transcricao.ts` e `src/nuvem.ts`: ditado por voz (no PC com o Parakeet, ou pela chave da OpenAI).
+- `web/src/Agentes.tsx`: cursores 3D dos agentes por cima da prévia (`scripts/cursores.py` desenha os PNGs).
 - `src/estudio.ts`: voz, autor e revisor, com eventos ao vivo (SSE) e pedidos de permissão na tela.
 - `src/render.ts`: render com o Remotion e masterização do áudio (-16 dB RMS).
 - `molde/`: o vídeo base que cada projeto novo copia.
 - `oficina/`: `package.json` da pasta de trabalho. No instalador, o `node_modules` dela já vai pronto (Remotion, Vite, TypeScript e o Chrome do render), e o app liga a ele por um atalho de pasta.
 - `electron/main.ts`: janela do Windows. No app instalado, exige licença e cria um `node.cmd` que usa o próprio exe como Node, para os agentes.
 - `licencas/`: servidor de licenças (Node 24, sem dependências, SQLite).
-- `site/`: landing page, publicada no GitHub Pages.
+- `site/`: landing page e galeria de estilos (`site/estilos/`: catálogo, pacotes premium e prévias geradas por `previas/gerar.mjs`).
 
 ## Comandos
 

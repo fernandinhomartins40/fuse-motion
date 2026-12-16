@@ -7,8 +7,11 @@ import produto from './produto';
 import retro from './retro';
 import tipografia from './tipografia';
 import tres from './tres';
+import luxo from './luxo';
+import cinema from './cinema';
+import viral from './viral';
 
-export const TODOS = { ...tipografia, ...produto, ...ilustracao, ...retro, ...abstrato, ...tres };
+export const TODOS = { ...tipografia, ...produto, ...ilustracao, ...retro, ...abstrato, ...tres, ...luxo, ...cinema, ...viral };
 const comFontes = (C: React.FC<{ f: number }>): React.FC => () => {
   const f = useCurrentFrame(), [ok, setOk] = useState(document.fonts.check('40px Anton')), [h] = useState(() => delayRender('monta depois das fontes'));
   // As placas 3D desenham texto em canvas: só monta com as fontes prontas.

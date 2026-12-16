@@ -13,20 +13,22 @@ const NOME = { claude: "Claude", codex: "ChatGPT", antigravity: "Antigravity" } 
 export type ProvedorIa = keyof typeof PRINCIPAL;
 
 /** Lugar "aleatório" fixo para cada texto: o mesmo texto volta ao mesmo ponto. */
-const lugar = (chave: string, faixa: [number, number] = [14, 80]): [number, number] => {
+// Cada cursor trabalha numa região da tela, para não se amontoarem: x e y em % do quadro.
+const ZONA = { ia: [[14, 62], [16, 74]], cor: [[52, 82], [56, 86]], mov: [[10, 42], [8, 38]] } as const;
+const lugar = (chave: string, [[x0, x1], [y0, y1]]: (typeof ZONA)[keyof typeof ZONA]): [number, number] => {
   let h = 2166136261;
   for (const c of chave) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const a = (h >>> 0) / 4294967296, b = ((Math.imul(h, 2654435761) >>> 0) % 1000) / 1000;
-  return [12 + a * 60, faixa[0] + b * (faixa[1] - faixa[0])];
+  return [x0 + a * (x1 - x0), y0 + b * (y1 - y0)];
 };
 
 interface Cursor { x: number; y: number; clique: number }
 const inicio = (x: number, y: number): Cursor => ({ x, y, clique: 0 });
 
 export function Agentes({ provedor, papel, codigo, salvo, cores }: { provedor: ProvedorIa; papel: string; codigo?: string; salvo: number; cores: Record<string, string> }) {
-  const [ia, setIa] = useState(inicio(30, 40));
+  const [ia, setIa] = useState(inicio(40, 46));
   const [cor, setCor] = useState(inicio(82, 78));
-  const [mov, setMov] = useState(inicio(78, 16));
+  const [mov, setMov] = useState(inicio(24, 20));
   const [digitando, setDigitando] = useState<{ texto: string; n: number; x: number; y: number }>();
   const [mancha, setMancha] = useState<{ cor: string; x: number; y: number; id: number }>();
   const ultimo = useRef({ texto: "", cor: "", mov: 0 });
@@ -37,21 +39,21 @@ export function Agentes({ provedor, papel, codigo, salvo, cores }: { provedor: P
     const t = textoNoCodigo(codigo);
     if (t && t !== u.texto) {
       u.texto = t;
-      const [x, y] = lugar(t);
+      const [x, y] = lugar(t, ZONA.ia);
       setIa((c) => ({ x, y, clique: c.clique + 1 }));
       setDigitando({ texto: t, n: 0, x, y });
     }
     const c = corNoCodigo(codigo, cores);
     if (c && c !== u.cor) {
       u.cor = c;
-      const [x, y] = lugar(c + codigo.length, [55, 85]);
+      const [x, y] = lugar(c + codigo.length, ZONA.cor);
       setCor((k) => ({ x, y, clique: k.clique + 1 }));
       setMancha({ cor: c, x, y, id: Date.now() });
     }
     const m = movimentos(codigo);
     if (m !== u.mov) {
       u.mov = m;
-      const [x, y] = lugar(`mov${m}`, [10, 45]);
+      const [x, y] = lugar(`mov${m}`, ZONA.mov);
       setMov((k) => ({ x, y, clique: k.clique + 1 }));
     }
   }, [codigo, cores]);
@@ -100,7 +102,7 @@ function Seta({ c, img, tom, nome }: { c: Cursor; img: string; tom: string; nome
       <span className="anel" />
       {c.clique > 0 && <span key={c.clique} className="clique" />}
       <img src={img} alt="" />
-      <span className="rotulo">{nome}</span>
+      <span className={`rotulo${c.x > 55 ? " esquerda" : ""}`}>{nome}</span>
     </div>
   );
 }

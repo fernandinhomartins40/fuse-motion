@@ -4,7 +4,7 @@ import { createPublicKey, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
-import { autorizar, Aviso, bloquear, conferirAdmin, criarAdmin, criarConta, lerAjuste, liberarPcs, listar, renovar, sair, trocarSenha } from "./banco.mjs";
+import { autorizar, Aviso, bloquear, conferirAdmin, criarAdmin, criarConta, lerAjuste, liberarPcs, listar, pacotesDe, renovar, sair, trocarSenha } from "./banco.mjs";
 import { criarCompras } from "./compra.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 
@@ -29,6 +29,15 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
   const chavePublica = createPublicKey(chavePrivada).export({ type: "spki", format: "pem" });
   const compras = criarCompras({ db, asaasUrl });
   const site = carregarSite(pastaSite);
+  // Pacotes à venda (públicos, no site) e as direções dos estilos premium (só para quem comprou).
+  const pacotes = JSON.parse(site.get("/estilos/pacotes.json")?.corpo ?? "[]");
+  const premium = JSON.parse(readFileSync(new URL("./premium.json", import.meta.url), "utf8"));
+  /** Passe assinado e licença em dia: devolve { email } ou o erro. */
+  const cliente = (b) => {
+    const p = lerPasse(b.passe, chavePublica);
+    if (!p) return { erro: "Passe inválido. Entre de novo.", status: 401 };
+    return autorizar(db, { email: p.email, dispositivo: p.dispositivo });
+  };
 
   // Limite simples contra tentativa de senha: 10 pedidos por minuto por IP.
   let tentativas = new Map();
@@ -52,13 +61,13 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
   const publicas = {
     "/api/entrar": (b) => {
       const r = autorizar(db, { email: b.email, senha: String(b.senha ?? ""), dispositivo: b.dispositivo, nome: b.nome });
-      return r.erro ? r : { passe: novoPasse({ email: r.email, dispositivo: b.dispositivo, licencaAte: r.licencaAte }, chavePrivada) };
+      return r.erro ? r : { passe: novoPasse({ email: r.email, dispositivo: b.dispositivo, licencaAte: r.licencaAte, pacotes: pacotesDe(db, r.email) }, chavePrivada) };
     },
     "/api/renovar": (b) => {
       const p = lerPasse(b.passe, chavePublica);
       if (!p) return { erro: "Passe inválido. Entre de novo.", status: 401 };
       const r = autorizar(db, { email: p.email, dispositivo: p.dispositivo });
-      return r.erro ? r : { passe: novoPasse({ email: r.email, dispositivo: p.dispositivo, licencaAte: r.licencaAte }, chavePrivada) };
+      return r.erro ? r : { passe: novoPasse({ email: r.email, dispositivo: p.dispositivo, licencaAte: r.licencaAte, pacotes: pacotesDe(db, r.email) }, chavePrivada) };
     },
     "/api/sair": (b) => {
       const p = lerPasse(b.passe, chavePublica);
@@ -66,6 +75,20 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
       return { ok: true };
     },
     "/api/comprar": (b) => compras.comprar(b),
+    "/api/comprar-pacote": (b) => {
+      const c = cliente(b);
+      if (c.erro) return c;
+      const pacote = pacotes.find((x) => x.id === b.pacote);
+      if (!pacote) return { erro: "Pacote não encontrado.", status: 404 };
+      if (pacotesDe(db, c.email).includes(pacote.id)) return { erro: "Você já tem este pacote.", status: 409 };
+      return compras.comprarPacote({ email: c.email, nome: b.nome, cpfCnpj: b.cpfCnpj, pacote: pacote.id, titulo: pacote.nome });
+    },
+    "/api/estilos-premium": (b) => {
+      const c = cliente(b);
+      if (c.erro) return c;
+      const meus = new Set(pacotesDe(db, c.email));
+      return { pacotes: [...meus], estilos: premium.filter((e) => meus.has(e.pacote)) };
+    },
     "/api/painel/entrar": (b, res) => (conferirAdmin(db, b.email, b.senha) ? abrirSessao(res) : { erro: "E-mail ou senha incorretos.", status: 403 }),
     "/api/painel/primeiro-acesso": (b, res) => {
       criarAdmin(db, b);
@@ -77,7 +100,7 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
   const doPainel = {
     "/api/painel/dados": () => ({
       clientes: listar(db),
-      pedidos: db.prepare("SELECT email, nome, valor, criado, pago_em FROM pedidos ORDER BY criado DESC LIMIT 100").all(),
+      pedidos: db.prepare("SELECT email, nome, valor, pacote, criado, pago_em FROM pedidos ORDER BY criado DESC LIMIT 100").all(),
       pix: !!lerAjuste(db, "asaas"),
     }),
     "/api/painel/criar": (b) => ({ ate: criarConta(db, b.email, b.senha, Number(b.dias), b.nome ?? "") }),

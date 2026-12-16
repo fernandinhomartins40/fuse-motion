@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { abrirBanco, confirmarPedido, criarConta, criarConvite, liberarPcs } from "./banco.mjs";
+import { abrirBanco, confirmarPedido, criarConta, criarConvite, gravarAjuste, liberarPcs } from "./banco.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 import { criarServidor } from "./servidor.mjs";
 
@@ -155,5 +155,51 @@ test("site: catálogo e prévias dos estilos, com pedaços de vídeo", async () 
   } finally {
     srv.close();
     rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test("pacote premium: só quem tem licença compra; libera só os estilos do pacote pago", async () => {
+  const db = abrirBanco(":memory:");
+  criarConta(db, "bia@exemplo.com", "senha-da-bia-1", 365);
+  gravarAjuste(db, "asaas", "chave-de-teste-1234567890");
+  const pagos = new Set();
+  let n = 0;
+  const asaas = createServer((req, res) => {
+    const id = /pay_\d+/.exec(req.url)?.[0];
+    res.end(JSON.stringify(req.url.includes("pixQrCode") ? { payload: "000201pix", encodedImage: "QUJD" } : id ? { status: pagos.has(id) ? "RECEIVED" : "PENDING" } : { id: `${req.url === "/payments" ? "pay" : "cus"}_${++n}` }));
+  }).listen(0);
+  const site = mkdtempSync(join(tmpdir(), "fm-site-"));
+  mkdirSync(join(site, "estilos"));
+  writeFileSync(join(site, "estilos", "pacotes.json"), JSON.stringify([{ id: "luxo", nome: "Luxo", preco: 67, resumo: "r" }, { id: "cinema", nome: "Cinema", preco: 67, resumo: "r" }]));
+  const srv = criarServidor({ db, chavePrivada: privada, pastaSite: site, asaasUrl: `http://127.0.0.1:${asaas.address().port}` }).listen(0);
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  let ip = 0;
+  const post = async (rota, corpo = {}) => {
+    const r = await fetch(url + rota, { method: "POST", body: JSON.stringify(corpo), headers: { "x-forwarded-for": `9.9.9.9, 10.1.0.${++ip}` } });
+    return { status: r.status, ...(await r.json()) };
+  };
+  try {
+    const { passe } = await post("/api/entrar", { email: "bia@exemplo.com", senha: "senha-da-bia-1", dispositivo: "pc1" });
+    assert.deepEqual(lerPasse(passe, publica).pacotes, []);
+    assert.deepEqual((await post("/api/estilos-premium", { passe })).estilos, []);
+    const dados = { nome: "Bia Lima", cpfCnpj: "123.456.789-09", pacote: "luxo" };
+    assert.equal((await post("/api/comprar-pacote", { ...dados, passe: "falso.passe" })).status, 401);
+    assert.equal((await post("/api/comprar-pacote", { ...dados, pacote: "inexistente", passe })).status, 404);
+    const { pedido } = await post("/api/comprar-pacote", { ...dados, passe });
+    assert.equal(db.prepare("SELECT valor, pacote FROM pedidos WHERE id = ?").get(pedido).valor, 67);
+    pagos.add(db.prepare("SELECT cobranca FROM pedidos WHERE id = ?").get(pedido).cobranca);
+    assert.equal((await (await fetch(`${url}/api/pedido?id=${pedido}`)).json()).pago, true);
+    // A conta continua com a mesma senha e a mesma licença; ganha só o pacote.
+    assert.equal((await post("/api/entrar", { email: "bia@exemplo.com", senha: "senha-da-bia-1", dispositivo: "pc1" })).status, 200);
+    const renovado = await post("/api/renovar", { passe });
+    assert.deepEqual(lerPasse(renovado.passe, publica).pacotes, ["luxo"]);
+    const premium = await post("/api/estilos-premium", { passe });
+    assert.deepEqual(premium.pacotes, ["luxo"]);
+    assert.ok(premium.estilos.length > 0 && premium.estilos.every((e) => e.pacote === "luxo" && e.direcao.length > 50));
+    assert.equal((await post("/api/comprar-pacote", { ...dados, passe })).status, 409);
+  } finally {
+    srv.close();
+    asaas.close();
+    rmSync(site, { recursive: true, force: true });
   }
 });

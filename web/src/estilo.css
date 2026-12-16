@@ -415,3 +415,30 @@ h2.secao small { margin-left: auto; font-size: 14px; font-weight: 400; color: va
 .acoes-arquivo .icone-btn { width: 30px; height: 30px; border-radius: 8px; background: rgba(8,9,10,.82); backdrop-filter: blur(4px); }
 @media (hover: none) { .acoes-arquivo { opacity: 1; } }
 .escolher-fonte { width: 180px; height: 36px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 9px; background: var(--campo); font-size: 14px; }
+
+/* Estilos premium e compra de pacote (Compra.tsx) */
+.selo-premium { position: absolute; left: 7px; bottom: 7px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 99px; background: rgba(8,9,10,.82); color: #f3d98b; font: 700 11px/1.3 Inter, sans-serif; backdrop-filter: blur(4px); }
+.selo-premium.meu { color: var(--lima); }
+.compra { width: min(100%, 460px); display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid #6b5a2a; border-radius: 14px; background: linear-gradient(160deg, rgba(243,217,139,.08), transparent); }
+.compra.feita { flex-direction: row; align-items: center; gap: 8px; border-color: var(--lima); color: var(--lima); }
+.compra-cab { display: flex; align-items: center; gap: 10px; }
+.compra-cab > svg { color: #f3d98b; flex: none; }
+.compra-cab span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.compra-cab small, .compra small { color: var(--texto2); font-size: 12.5px; }
+.compra form { display: flex; flex-direction: column; gap: 8px; }
+.compra input { height: 40px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--campo); }
+.compra .pix { display: flex; gap: 14px; align-items: flex-start; }
+.compra .pix img { border-radius: 10px; background: #fff; padding: 6px; flex: none; }
+.compra .pix div { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.compra .pix p { margin: 0; }
+.compra .pix small { display: flex; align-items: center; gap: 6px; }
+
+/* Etapas do vídeo no topo da conversa */
+.etapas { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
+.etapas li { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 1px solid var(--borda2); border-radius: 99px; font-size: 12px; color: var(--texto3); }
+.etapas li > i { width: 7px; height: 7px; border-radius: 50%; background: var(--texto3); }
+.etapas li.trabalhando { border-color: var(--lima); color: var(--texto); background: rgba(198,255,0,.07); }
+.etapas li.trabalhando > svg:first-child, .etapas li.feito > svg:first-child { color: var(--lima); }
+.etapas li.feito { color: var(--texto2); }
+.etapas li.erro { border-color: var(--erro); color: var(--erro); }
+.cursor-ia .rotulo.esquerda { left: auto; right: 4px; top: 50px; }

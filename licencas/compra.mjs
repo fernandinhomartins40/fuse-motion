@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { Aviso, confirmarPedido, gravarAjuste, lerAjuste, prepararConta } from "./banco.mjs";
 
 export const PRECO = 197;
+export const PRECO_PACOTE = 67;
 const PAGO = new Set(["RECEIVED", "CONFIRMED"]);
 
 export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
@@ -42,21 +43,32 @@ export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
     }
   }
 
+  /** Cria a cobrança Pix e o pedido. pacote vazio = licença anual. */
+  async function cobrar({ nome, cpfCnpj, email, senha, valor, descricao, pacote = null }) {
+    nome = String(nome ?? "").trim().slice(0, 120);
+    const documento = String(cpfCnpj ?? "").replace(/\D/g, "");
+    if (nome.length < 3) throw new Aviso("Informe o seu nome completo.");
+    if (documento.length !== 11 && documento.length !== 14) throw new Aviso("CPF ou CNPJ inválido.");
+    const id = randomBytes(18).toString("base64url");
+    const cliente = await asaas("POST", "/customers", { name: nome, email, cpfCnpj: documento, notificationDisabled: true });
+    const vence = new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const cobranca = await asaas("POST", "/payments", { customer: cliente.id, billingType: "PIX", value: valor, dueDate: vence, description: descricao, externalReference: `fusemotion:${id}` });
+    const qr = await asaas("GET", `/payments/${cobranca.id}/pixQrCode`);
+    db.prepare("INSERT INTO pedidos (id, email, nome, senha, cobranca, valor, pix, qr, pacote) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(id, email, nome, senha, cobranca.id, valor, qr.payload, qr.encodedImage, pacote);
+    return { pedido: id };
+  }
+
   return {
     async comprar({ nome, email, cpfCnpj, senha }) {
-      nome = String(nome ?? "").trim().slice(0, 120);
-      const documento = String(cpfCnpj ?? "").replace(/\D/g, "");
-      if (nome.length < 3) throw new Aviso("Informe o seu nome completo.");
-      if (documento.length !== 11 && documento.length !== 14) throw new Aviso("CPF ou CNPJ inválido.");
+      if (String(nome ?? "").trim().length < 3) throw new Aviso("Informe o seu nome completo.");
       const conta = prepararConta(email, senha);
-      const id = randomBytes(18).toString("base64url");
-      const cliente = await asaas("POST", "/customers", { name: nome, email: conta.email, cpfCnpj: documento, notificationDisabled: true });
-      const vence = new Date(Date.now() + 864e5).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-      const cobranca = await asaas("POST", "/payments", { customer: cliente.id, billingType: "PIX", value: PRECO, dueDate: vence, description: "Fusemotion: licença anual", externalReference: `fusemotion:${id}` });
-      const qr = await asaas("GET", `/payments/${cobranca.id}/pixQrCode`);
-      db.prepare("INSERT INTO pedidos (id, email, nome, senha, cobranca, valor, pix, qr) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(id, conta.email, nome, conta.senha, cobranca.id, PRECO, qr.payload, qr.encodedImage);
-      return { pedido: id };
+      return cobrar({ nome, cpfCnpj, email: conta.email, senha: conta.senha, valor: PRECO, descricao: "Fusemotion: licença anual" });
+    },
+
+    /** Pacote de estilos premium para uma conta que já tem licença (o e-mail vem do passe conferido). */
+    comprarPacote({ email, nome, cpfCnpj, pacote, titulo }) {
+      return cobrar({ nome, cpfCnpj, email, senha: "", valor: PRECO_PACOTE, descricao: `Fusemotion: pacote ${titulo}`, pacote });
     },
 
     async consultar(id) {

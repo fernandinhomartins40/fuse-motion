@@ -1,0 +1,122 @@
+[
+  {
+    "id": "ouro-liquido",
+    "pacote": "luxo",
+    "direcao": "Visual: fundo preto quente com luz central suave; títulos em Anton cheios de degradê metálico dourado (escuro, claro, escuro) que corre devagar pela letra, com sombra profunda. Gotas de ouro escorrem da base das letras. Use a cor principal do cliente como reflexo do ouro, não como cor chapada. Movimento: cada linha é revelada de cima para baixo por uma máscara, as gotas crescem logo depois; um reflexo diagonal atravessa a tela a cada 2 s. Transições: o reflexo passa e troca a cena. Fecho: logo e nome dourados. Evite: muitas cores, texto pequeno, ouro chapado sem brilho."
+  },
+  {
+    "id": "marmore",
+    "pacote": "luxo",
+    "direcao": "Visual: fundo de mármore claro feito com feTurbulence (veios cinza suaves) que desliza devagar; moldura dupla fina dourada que se desenha pelo contorno no começo; tipografia Inter peso 300 em caixa alta com espaço largo entre letras, e um sobretítulo pequeno em Mono. Cor principal do cliente nos detalhes finos. Movimento: o espaço entre letras fecha devagar enquanto o texto aparece; nada é rápido. Transições: fade suave com a moldura parada. Fecho: logo no centro da moldura. Evite: cores saturadas, mais de duas linhas de texto, movimentos bruscos."
+  },
+  {
+    "id": "perfume",
+    "pacote": "luxo",
+    "direcao": "Visual: fundo escuro rosado com luzes de bokeh grandes e desfocadas subindo devagar; um objeto de vidro (frasco ou produto do cliente) com reflexos verticais, borda clara e brilho interno na cor principal. Tipografia Inter peso 200 bem espaçada. Movimento: o objeto respira e gira poucos graus; cada palavra entra saindo do desfoque (blur de 14 px a 0) enquanto o espaço entre letras fecha. Transições: o bokeh atravessa a tela e cobre o corte. Fecho: logo em tom claro acima do objeto. Evite: texto grosso, fundo chapado, movimentos rápidos."
+  },
+  {
+    "id": "joalheria",
+    "pacote": "luxo",
+    "direcao": "Visual: fundo azul-noite com luz central; um diamante de facetas (polígonos com tons diferentes) girando devagar, faíscas de quatro pontas piscando em volta. Texto Inter peso 300 espaçado, com brilho suave. Troque o azul pela cor principal do cliente quando ela for fria; quando for quente, use a cor nas faíscas. Movimento: o diamante entra com mola e gira sempre; as faíscas piscam fora de ritmo; o texto entra por opacidade. Transições: uma faísca grande cresce e vira o corte. Fecho: logo abaixo do diamante. Evite: muitas faíscas ao mesmo tempo e texto sobre o diamante."
+  },
+  {
+    "id": "editorial-de-moda",
+    "pacote": "luxo",
+    "direcao": "Visual: fundo off-white; palavras gigantes em Anton cortadas pela borda da tela, blocos chapados (preto, cor principal e um neutro) como fotos de revista, fios finos e cabeçalho em Mono (número da edição, nome da coleção). Use as telas ou fotos do cliente dentro dos blocos quando houver. Movimento: as palavras deslizam de lados opostos e freiam firme; os blocos crescem de cima para baixo em sequência. Transições: corte seco com troca de layout, como virar a página. Fecho: logo e nome sobre o off-white. Evite: centralizar tudo, degradês e sombras."
+  },
+  {
+    "id": "noir-elegante",
+    "pacote": "luxo",
+    "direcao": "Visual: tudo em preto e branco; texto Inter peso 900 grande e apertado; um holofote circular que passeia pela tela revelando só parte da cena; listras verticais quase invisíveis e grão forte. A cor principal do cliente aparece só no fecho. Movimento: o holofote anda em curva lenta, o texto fica parado; no fim de cada fala o holofote abre e mostra tudo. Transições: o holofote fecha até virar escuro e abre na cena seguinte. Fecho: logo branco e depois na cor da marca. Evite: cores durante o vídeo e textos longos."
+  },
+  {
+    "id": "veludo",
+    "pacote": "luxo",
+    "direcao": "Visual: fundo em tom profundo derivado da cor principal (escurecido); faixas largas e desfocadas que ondulam como dobras de veludo; texto Anton claro com brilho difuso na cor da marca e grão em soft-light. Movimento: as dobras ondulam sem parar; cada linha sobe 60 px enquanto aparece. Transições: uma dobra maior atravessa a tela e cobre o corte. Fecho: logo com brilho. Evite: fundo chapado, cores frias se a marca for quente e texto pequeno."
+  },
+  {
+    "id": "champanhe",
+    "pacote": "luxo",
+    "direcao": "Visual: degradê vertical de âmbar escuro a dourado claro; dezenas de bolhas com contorno claro e brilho interno subindo em velocidades diferentes; títulos em Anton com degradê champanhe correndo. A cor principal entra como tom das bolhas maiores. Movimento: cada palavra entra com mola elástica, como uma rolha; as bolhas balançam de leve ao subir. Transições: uma onda de bolhas sobe e cobre a cena. Fecho: logo claro com as bolhas passando na frente. Evite: bolhas paradas e fundo escuro demais."
+  },
+  {
+    "id": "trailer-epico",
+    "pacote": "cinema",
+    "direcao": "Visual: fundo escuro azulado com vinheta; títulos em Anton com degradê metálico frio; um risco de luz horizontal (lens flare) atravessa o meio; poeira subindo; barras pretas de cinema em cima e embaixo; grão. Movimento: câmera avança devagar (escala sobe 0,4% por quadro); cada fala abre com um flash branco de 3 quadros e o texto surge seco; o risco de luz corre a cada fala. Transições: flash branco no corte. Fecho: logo prateado com o risco de luz passando. Evite: cores alegres, texto com animação de mola e mais de duas palavras por vez."
+  },
+  {
+    "id": "creditos-anos-60",
+    "pacote": "cinema",
+    "direcao": "Visual: fundo creme; faixas recortadas tortas em diagonal nas cores principal, preta e creme, com bordas irregulares; palavras em Inter peso 900 minúsculas dentro de blocos de cor levemente girados; grão de papel em multiply. Movimento: as faixas entram de lados alternados em sequência rápida, como papel deslizando; os blocos de texto entram com mola e ficam tortos. Transições: as faixas atravessam a tela e trocam o fundo. Fecho: logo sobre o creme. Evite: degradês, 3D e alinhamento perfeito."
+  },
+  {
+    "id": "letreiro-neon",
+    "pacote": "cinema",
+    "direcao": "Visual: parede de tijolos escura com luz colorida refletida; texto Inter peso 300 como tubo de neon: núcleo branco e brilho em três camadas na cor principal e numa cor de apoio. Movimento: cada linha liga com piscadas irregulares nos primeiros segundos e depois fica firme; um zumbido visual (variação de brilho de 5%) continua. Transições: o neon apaga de uma vez e a cena seguinte liga. Fecho: logo em neon na cor da marca. Evite: fundo liso, neon sem tubo branco no meio e letras grossas."
+  },
+  {
+    "id": "pelicula-35mm",
+    "pacote": "cinema",
+    "direcao": "Visual: tira de película vertical com furos dos dois lados correndo para cima; quadros do filme com as telas ou cores do cliente; vazamentos de luz laranja em screen; grão forte. Texto Anton claro com sombra. Movimento: a película corre sem parar; o vazamento de luz passeia; o texto aparece por opacidade rápida. Transições: um vazamento de luz forte estoura e vira o corte; no fim a película queima do centro para fora. Fecho: logo sobre a queima clara. Evite: película parada e cores frias."
+  },
+  {
+    "id": "contagem-regressiva",
+    "pacote": "cinema",
+    "direcao": "Visual: começo de filme antigo: círculos concêntricos, cruz no centro, setor escuro girando como ponteiro e números grandes 3, 2, 1 em Inter peso 800 sobre cinza claro; grão forte. Depois da contagem, fundo escuro com o texto em Anton. Movimento: o setor dá uma volta por número (15 quadros cada); o texto da mensagem entra com mola curta. Transições: corte seco depois do 1. Fecho: logo claro sobre o escuro. Evite: contagem lenta (no máximo 1,5 s) e cores fortes durante a contagem."
+  },
+  {
+    "id": "luz-volumetrica",
+    "pacote": "cinema",
+    "direcao": "Visual: fundo quase preto; feixes de luz vindos de cima (cônicos e desfocados) em tom claro levemente da cor principal; partículas de poeira flutuando nos feixes; texto Inter peso 800 espaçado, claro, com brilho vindo de cima. Movimento: os feixes balançam devagar; a poeira sobe; cada linha aparece de baixo para cima. Transições: os feixes se fecham e abrem na próxima cena. Fecho: logo iluminado pelo feixe central. Evite: fundo claro e muitos elementos."
+  },
+  {
+    "id": "cinemascope",
+    "pacote": "cinema",
+    "direcao": "Visual: barras pretas grossas deixam uma faixa larga no meio; dentro, degradê de filme (azul-petróleo no alto, laranja quente embaixo); risco de luz anamórfico azul atravessando; texto Inter peso 700 com espaço entre letras que abre devagar; marcação 2.39:1 pequena em Mono. A cor principal entra no tom quente. Movimento: as barras entram no começo; o espaço das letras abre; o risco balança. Transições: as barras fecham até preto e abrem. Fecho: logo dentro da faixa. Evite: texto fora da faixa e elementos que encostem nas barras."
+  },
+  {
+    "id": "documentario",
+    "pacote": "cinema",
+    "direcao": "Visual: imagem de fundo (telas ou fotos do cliente; sem elas, manchas suaves de cor) com zoom e deslize lentos; faixa de legenda na parte de baixo com barra na cor principal, título em Inter peso 800 e linha de capítulo em Mono; marcação REC com tempo no canto. Movimento: zoom contínuo leve; a barra cresce, o título é revelado da esquerda para a direita, o capítulo aparece depois. Transições: fusão lenta entre imagens. Fecho: logo com a barra da marca. Evite: texto no meio da tela e efeitos chamativos."
+  },
+  {
+    "id": "legenda-karaoke",
+    "pacote": "viral",
+    "direcao": "Visual: fundo com manchas de cor desfocadas se mexendo (cores da marca); legenda grande em Inter peso 900 com contorno escuro; a palavra que está sendo falada fica dentro de uma caixa na cor principal, levemente girada. Movimento: siga src/narracao.json: no máximo três palavras na tela, a da vez entra com mola rápida (9 de damping) na sílaba forte. Transições: as manchas giram e trocam de lugar no corte. Fecho: logo com a mesma caixa de destaque. Evite: frases inteiras na tela e legenda pequena."
+  },
+  {
+    "id": "zoom-de-impacto",
+    "pacote": "viral",
+    "direcao": "Visual: a cada batida um fundo de cor diferente (principal, preto, clara e uma de apoio) com raios girando; uma palavra gigante em Anton com contorno preto grosso. Movimento: em cada batida a palavra entra com zoom de 2,6x para 1x em 5 quadros, a tela treme por 6 quadros e um flash branco de 3 quadros; depois a palavra cresce devagar. Transições: a própria batida é o corte. Fecho: logo com zoom de impacto. Evite: mais de uma palavra por batida e batidas fora do ritmo da fala."
+  },
+  {
+    "id": "antes-e-depois",
+    "pacote": "viral",
+    "direcao": "Visual: tela dividida por uma alça vertical branca com botão redondo de setas; à esquerda o antes (cinza, sem cor, com texto apagado); à direita o depois nas cores da marca, com o produto ou as telas do cliente. Movimento: a alça vai e volta mostrando os dois lados e no fim corre até a borda, deixando só o depois. Transições: a alça empurra a cena seguinte. Fecho: logo sobre o depois. Evite: o antes bonito demais e a alça parada."
+  },
+  {
+    "id": "top-5",
+    "pacote": "viral",
+    "direcao": "Visual: fundo escuro; título TOP 5 em Anton na cor principal; cada item é um número grande em Anton e uma pílula com o texto em Inter; o item 1 fica na cor principal. Use as falas como itens. Movimento: os itens entram do 5 ao 1, deslizando da esquerda com freada firme, um a cada fala; o número 1 entra com mola. Transições: a lista sobe para fora da tela. Fecho: logo. Evite: mais de cinco itens e textos longos nas pílulas."
+  },
+  {
+    "id": "preco-de-oferta",
+    "pacote": "viral",
+    "direcao": "Visual: fundo vibrante na cor principal com luz central; preço antigo pequeno e riscado; preço novo gigante em Anton com sombra sólida; selo arredondado na cor de destaque com o prazo da oferta; confete caindo depois do preço novo. Use os valores que o dono escrever no roteiro. Movimento: o risco passa sobre o preço antigo; o preço novo bate com mola forte girando 20 graus; o selo entra torto. Transições: o confete cobre a tela no corte. Fecho: logo e site. Evite: inventar preço e números pequenos."
+  },
+  {
+    "id": "depoimento",
+    "pacote": "viral",
+    "direcao": "Visual: fundo claro; cinco estrelas amarelas grandes; cartão branco arredondado com sombra suave, a frase em Inter peso 700 entre aspas, círculo com a foto ou um degradê, nome e linha de cliente verificada em Mono. Use frases do roteiro; não invente nomes reais. Movimento: as estrelas entram uma a uma com mola; o cartão sobe; a troca de frase desliza o texto. Transições: o cartão sai pela lateral e entra o próximo. Fecho: logo sobre fundo escuro. Evite: inventar depoimento como se fosse real e mais de duas frases por cartão."
+  },
+  {
+    "id": "contador",
+    "pacote": "viral",
+    "direcao": "Visual: fundo escuro esverdeado ou na cor escura da marca; anel grosso de progresso na cor principal; número enorme em Anton contando no meio, legenda em Mono; cartões de resultado embaixo. Use números que o dono passar no roteiro; sem número real, mostre etapas, não estatística inventada. Movimento: o número sobe com freada no fim (ease-out cúbico) junto com o anel; os cartões sobem um depois do outro. Transições: o anel fecha e vira o próximo número. Fecho: logo dentro do anel. Evite: números inventados apresentados como fato."
+  },
+  {
+    "id": "carrossel-3d",
+    "pacote": "viral",
+    "direcao": "Visual: fundo escuro com luz central; seis cartões arredondados em roda 3D (perspectiva CSS), alternando branco e cor principal, com palavras em Anton ou as telas do cliente; sombra embaixo de cada cartão. Movimento: a roda gira sem parar e desacelera para deixar de frente o cartão da fala atual. Transições: a roda acelera, some e dá lugar à próxima. Fecho: a roda some e entra o logo. Evite: texto pequeno nos cartões e mais de seis cartões."
+  }
+]

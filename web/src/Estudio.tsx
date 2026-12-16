@@ -214,6 +214,20 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
               : itens.length > 0 && <button className="icone-btn" aria-pressed={detalhes} aria-label="Detalhes do trabalho" title="Detalhes do trabalho" onClick={() => setDetalhes(!detalhes)}><Code size={18} /></button>}
           </div>
           {ocupado && <div className="progresso" role="progressbar" aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso do vídeo"><i style={{ width: `${percentual}%` }} /></div>}
+          {ocupado && trabalhando !== "roteiro" && (
+            <ol className="etapas" aria-label="Etapas do vídeo">
+              {(["voz", "autor", ...(projeto.equipe.imagens ? ["imagens" as const] : []), ...(projeto.equipe.revisor ? ["revisor" as const] : []), "render"] as Agente[]).map((a) => {
+                const s = etapas[a]?.status ?? "aguardando";
+                return (
+                  <li key={a} className={s}>
+                    {s === "feito" ? <Check size={12} strokeWidth={3} /> : s === "trabalhando" ? <LoaderCircle size={12} className="girando" /> : s === "erro" ? <X size={12} /> : <i />}
+                    <IconeIa provedor={contaDe(a)?.provedor} tamanho={13} />
+                    {NOME[a]}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </div>
 
         <div className="chat-miolo" ref={rolagem} aria-live="polite" onScroll={(e) => { const r = e.currentTarget; noFim.current = r.scrollHeight - r.scrollTop - r.clientHeight < 60; }}>

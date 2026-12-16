@@ -1,0 +1,20 @@
+[
+  {
+    "id": "luxo",
+    "nome": "Luxo",
+    "preco": 67,
+    "resumo": "Ouro, mármore, vidro e brilho para marcas de alto padrão."
+  },
+  {
+    "id": "cinema",
+    "nome": "Cinema",
+    "preco": 67,
+    "resumo": "Trailer, película e abertura de filme para lançamentos."
+  },
+  {
+    "id": "viral",
+    "nome": "Viral",
+    "preco": 67,
+    "resumo": "Ritmo de Reels e TikTok, feito para reter e vender."
+  }
+]

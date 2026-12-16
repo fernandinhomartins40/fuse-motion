@@ -146,7 +146,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
           </div>
         </main>
       ) : passo === 0 ? (
-        <PassoEstilo estado={estado} projeto={projeto} mudar={mudar} proximo={() => ir(1)} />
+        <PassoEstilo estado={estado} projeto={projeto} mudar={mudar} proximo={() => ir(1)} recarregar={carregarEstado} />
       ) : passo === 1 ? (
         <PassoMarca estado={estado} projeto={projeto} mudar={mudar} setProjeto={setProjeto} proximo={() => ir(2)} />
       ) : passo === 2 ? (

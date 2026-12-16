@@ -49,7 +49,15 @@ export function abrirBanco(arquivo) {
       pago_em TEXT
     );
     CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS pacotes_conta (
+      email TEXT NOT NULL,
+      pacote TEXT NOT NULL,
+      desde TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (email, pacote)
+    );
   `);
+  // Pedidos de antes dos pacotes de estilos: pacote vazio = licença anual.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('pedidos') WHERE name = 'pacote'").get()) db.exec("ALTER TABLE pedidos ADD COLUMN pacote TEXT");
   // Banco criado antes do super admin.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('contas') WHERE name = 'admin'").get()) db.exec("ALTER TABLE contas ADD COLUMN admin INTEGER NOT NULL DEFAULT 0");
   return db;
@@ -138,8 +146,12 @@ export function confirmarPedido(db, id) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const { changes } = db.prepare("UPDATE pedidos SET pago_em = datetime('now') WHERE id = ? AND pago_em IS NULL").run(id);
-    if (changes) {
-      const p = db.prepare("SELECT email, nome, senha FROM pedidos WHERE id = ?").get(id);
+    const p = changes && db.prepare("SELECT email, nome, senha, pacote FROM pedidos WHERE id = ?").get(id);
+    if (p?.pacote) {
+      // Pacote de estilos: só libera para a conta que pediu (o pedido nasce de um passe válido).
+      db.prepare("INSERT INTO pacotes_conta (email, pacote) VALUES (?, ?) ON CONFLICT DO NOTHING").run(p.email, p.pacote);
+      db.prepare("UPDATE pedidos SET qr = '', pix = '' WHERE id = ?").run(id);
+    } else if (p) {
       // Quem já é cliente mantém a senha atual: pagar com o e-mail de outra pessoa não dá acesso à conta dela.
       const nova = db.prepare("INSERT INTO contas (email, senha, licenca_ate, nome) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING").run(p.email, p.senha, somarDias("", 365), p.nome).changes;
       if (!nova) renovar(db, p.email, 365);
@@ -151,6 +163,8 @@ export function confirmarPedido(db, id) {
     throw e;
   }
 }
+
+export const pacotesDe = (db, email) => db.prepare("SELECT pacote FROM pacotes_conta WHERE email = ? ORDER BY desde").all(normalizarEmail(email)).map((x) => x.pacote);
 
 export const lerAjuste = (db, chave) => db.prepare("SELECT valor FROM ajustes WHERE chave = ?").get(chave)?.valor;
 export const gravarAjuste = (db, chave, valor) =>

@@ -91,7 +91,7 @@
       </section>
       <section class="cartao">
         <h2>Pedidos pelo site</h2>
-        <div class="rola"><table><thead><tr><th>Cliente</th><th>Valor</th><th>Feito em</th><th>Pagamento</th></tr></thead><tbody id="pedidos"></tbody></table></div>
+        <div class="rola"><table><thead><tr><th>Cliente</th><th>Produto</th><th>Valor</th><th>Feito em</th><th>Pagamento</th></tr></thead><tbody id="pedidos"></tbody></table></div>
       </section>
       <section class="cartao">
         <h2>Pix automático (Asaas)</h2>
@@ -161,7 +161,7 @@
         return linha([c.nome || "Sem nome", el("small", email)], situacao, dia(c.licenca_ate), `${c.pcs} de 2`, acoes);
       }));
       if (!vistos.length) $("#clientes").replaceChildren(linha(el("span", q ? "Ninguém encontrado." : "Nenhum cliente ainda.", "fraco")));
-      $("#pedidos").replaceChildren(...dados.pedidos.map((p) => linha([p.nome, el("small", p.email)], p.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), dia(p.criado), p.pago_em ? el("span", "Pago em " + dia(p.pago_em), "ok") : el("span", "Aguardando", "fraco"))));
+      $("#pedidos").replaceChildren(...dados.pedidos.map((p) => linha([p.nome, el("small", p.email)], p.pacote ? "Pacote " + p.pacote : "Licença anual", p.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), dia(p.criado), p.pago_em ? el("span", "Pago em " + dia(p.pago_em), "ok") : el("span", "Aguardando", "fraco"))));
       if (!dados.pedidos.length) $("#pedidos").replaceChildren(linha(el("span", "Nenhum pedido ainda.", "fraco")));
       $("#estado-pix").textContent = dados.pix ? "Ligado. O cliente paga no site e a licença é liberada sozinha." : "Desligado. Cole a chave para o site começar a vender.";
       $("#estado-pix").className = dados.pix ? "ok" : "fraco";

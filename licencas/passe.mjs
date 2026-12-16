@@ -26,7 +26,7 @@ export function lerPasse(passe, chavePublicaPem) {
 }
 
 /** Passe novo: vale até a licença acabar ou DIAS_OFFLINE sem renovar, o que vier primeiro. */
-export function novoPasse({ email, dispositivo, licencaAte }, chavePrivadaPem, agora = Date.now()) {
+export function novoPasse({ email, dispositivo, licencaAte, pacotes = [] }, chavePrivadaPem, agora = Date.now()) {
   const validoAte = Math.min(Date.parse(licencaAte), agora + DIAS_OFFLINE * 864e5);
-  return assinarPasse({ email, dispositivo, licencaAte, validoAte: new Date(validoAte).toISOString(), emitido: new Date(agora).toISOString() }, chavePrivadaPem);
+  return assinarPasse({ email, dispositivo, licencaAte, pacotes, validoAte: new Date(validoAte).toISOString(), emitido: new Date(agora).toISOString() }, chavePrivadaPem);
 }

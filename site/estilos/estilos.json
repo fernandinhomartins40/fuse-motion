@@ -502,5 +502,173 @@
     "categoria": "tipografia",
     "resumo": "A palavra se repete em contorno e ondula pela tela.",
     "direcao": "Visual: a mesma palavra empilhada de nove a onze vezes em Anton, cheia no centro e em contorno fino nas outras, perdendo força até as bordas; fundo escuro ou na cor principal. Movimento: as cópias seguem a do centro com atraso, criando uma onda lateral, e abrem em leque na entrada; a palavra muda do centro para fora. Transições: as cópias se juntam em uma linha e reabrem com outra cor. Evite: palavra larga demais que corte na borda, contorno grosso e mudar todas as cópias juntas."
+  },
+  {
+    "id": "ouro-liquido",
+    "pacote": "luxo",
+    "nome": "Ouro líquido",
+    "categoria": "3d",
+    "resumo": "Letras em folha de ouro que escorre, brilho correndo e fundo quase preto."
+  },
+  {
+    "id": "marmore",
+    "pacote": "luxo",
+    "nome": "Mármore e ouro",
+    "categoria": "produto",
+    "resumo": "Mármore claro, moldura dourada que se desenha e tipografia fina espaçada."
+  },
+  {
+    "id": "perfume",
+    "pacote": "luxo",
+    "nome": "Perfume",
+    "categoria": "3d",
+    "resumo": "Frasco de vidro, bokeh rosado flutuando e letras que surgem do desfoque."
+  },
+  {
+    "id": "joalheria",
+    "pacote": "luxo",
+    "nome": "Joalheria",
+    "categoria": "3d",
+    "resumo": "Diamante facetado girando, faíscas de luz e texto que brilha."
+  },
+  {
+    "id": "editorial-de-moda",
+    "pacote": "luxo",
+    "nome": "Editorial de moda",
+    "categoria": "tipografia",
+    "resumo": "Capa de revista: letras gigantes cortadas na borda, blocos de cor e fios finos."
+  },
+  {
+    "id": "noir-elegante",
+    "pacote": "luxo",
+    "nome": "Noir elegante",
+    "categoria": "tipografia",
+    "resumo": "Preto e branco, um holofote que passeia e revela o texto."
+  },
+  {
+    "id": "veludo",
+    "pacote": "luxo",
+    "nome": "Veludo",
+    "categoria": "abstrato",
+    "resumo": "Dobras de tecido em tons profundos e texto com brilho suave."
+  },
+  {
+    "id": "champanhe",
+    "pacote": "luxo",
+    "nome": "Champanhe",
+    "categoria": "abstrato",
+    "resumo": "Bolhas subindo num dourado quente e letras douradas que estouram."
+  },
+  {
+    "id": "trailer-epico",
+    "pacote": "cinema",
+    "nome": "Trailer épico",
+    "categoria": "tipografia",
+    "resumo": "Letras metálicas, flashes, poeira e barras de cinema."
+  },
+  {
+    "id": "creditos-anos-60",
+    "pacote": "cinema",
+    "nome": "Créditos anos 60",
+    "categoria": "ilustracao",
+    "resumo": "Faixas de papel recortado em diagonal e palavras em blocos, estilo abertura clássica."
+  },
+  {
+    "id": "letreiro-neon",
+    "pacote": "cinema",
+    "nome": "Letreiro neon",
+    "categoria": "retro",
+    "resumo": "Neon que pisca ao ligar numa parede de tijolos à noite."
+  },
+  {
+    "id": "pelicula-35mm",
+    "pacote": "cinema",
+    "nome": "Película 35 mm",
+    "categoria": "retro",
+    "resumo": "Rolo de filme correndo, vazamento de luz laranja e queima no fim."
+  },
+  {
+    "id": "contagem-regressiva",
+    "pacote": "cinema",
+    "nome": "Contagem regressiva",
+    "categoria": "retro",
+    "resumo": "A contagem 3, 2, 1 do começo do filme antes da mensagem."
+  },
+  {
+    "id": "luz-volumetrica",
+    "pacote": "cinema",
+    "nome": "Luz volumétrica",
+    "categoria": "3d",
+    "resumo": "Feixes de luz no escuro, poeira flutuando e texto iluminado por cima."
+  },
+  {
+    "id": "cinemascope",
+    "pacote": "cinema",
+    "nome": "Cinemascope",
+    "categoria": "tipografia",
+    "resumo": "Tela larga com barras, risco anamórfico azul e cores de filme."
+  },
+  {
+    "id": "documentario",
+    "pacote": "cinema",
+    "nome": "Documentário",
+    "categoria": "produto",
+    "resumo": "Imagem com zoom lento, faixa de nome embaixo e marcação REC."
+  },
+  {
+    "id": "legenda-karaoke",
+    "pacote": "viral",
+    "nome": "Legenda karaokê",
+    "categoria": "tipografia",
+    "resumo": "Legenda grande palavra por palavra, a palavra da vez destacada no ritmo da voz."
+  },
+  {
+    "id": "zoom-de-impacto",
+    "pacote": "viral",
+    "nome": "Zoom de impacto",
+    "categoria": "tipografia",
+    "resumo": "Cortes secos com zoom forte, tremida e flash a cada batida."
+  },
+  {
+    "id": "antes-e-depois",
+    "pacote": "viral",
+    "nome": "Antes e depois",
+    "categoria": "produto",
+    "resumo": "Tela dividida com alça que desliza: antes sem graça, depois com a marca."
+  },
+  {
+    "id": "top-5",
+    "pacote": "viral",
+    "nome": "Top 5",
+    "categoria": "produto",
+    "resumo": "Lista de cinco motivos que sobe do 5 ao 1, com o primeiro em destaque."
+  },
+  {
+    "id": "preco-de-oferta",
+    "pacote": "viral",
+    "nome": "Preço de oferta",
+    "categoria": "produto",
+    "resumo": "Preço antigo riscado, preço novo batendo na tela, selo e confete."
+  },
+  {
+    "id": "depoimento",
+    "pacote": "viral",
+    "nome": "Depoimento",
+    "categoria": "produto",
+    "resumo": "Cinco estrelas, cartão de depoimento e foto da cliente."
+  },
+  {
+    "id": "contador",
+    "pacote": "viral",
+    "nome": "Contador de números",
+    "categoria": "produto",
+    "resumo": "Número grande contando, anel de progresso e cartões de resultado."
+  },
+  {
+    "id": "carrossel-3d",
+    "pacote": "viral",
+    "nome": "Carrossel 3D",
+    "categoria": "3d",
+    "resumo": "Cartões girando em roda 3D, cada um com uma palavra ou tela."
   }
 ]
