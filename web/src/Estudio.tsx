@@ -161,7 +161,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const contaDe = (a: Agente | "dono") => (a === "roteiro" || a === "autor" || a === "revisor" || a === "imagens" ? estado.contas.find((c) => c.id === (projeto.equipe[a] ?? projeto.equipe.autor)) : undefined);
   const quemCria = trabalhando === "autor" || trabalhando === "revisor" || trabalhando === "imagens" ? contaDe(trabalhando) : undefined;
   const cursores = ocupado && quemCria && vista === "ia" && (
-    <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação"} codigo={codigo?.texto} salvo={salvo} cores={projeto.marca.cores} />
+    <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação"} codigo={codigo?.texto} salvo={salvo} cores={projeto.marca.cores} elementos={ponte.elementos} />
   );
 
   const ultimaEtapa = itens.findLastIndex((i) => i.tipo === "etapa" && i.status === "trabalhando");

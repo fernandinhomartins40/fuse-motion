@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, Pause, Play } from "lucide-react";
 import type { Estado, Projeto } from "./api";
+import type { Caixa } from "./Agentes";
 
 export interface Cena { nome: string; inicio: number; dur: number }
 export interface InfoVideo { total: number; fps: number; cenas: Cena[]; efeitos: number[] }
@@ -11,6 +12,7 @@ export function usePrevia() {
   const [info, setInfo] = useState<InfoVideo>();
   const [quadro, setQuadro] = useState(0);
   const [tocando, setTocando] = useState(true);
+  const [elementos, setElementos] = useState<{ n: number; caixas: Caixa[] }>(); // onde surgiu cada elemento novo
   useEffect(() => {
     const aoReceber = (e: MessageEvent) => {
       if (e.source !== ref.current?.contentWindow || !e.data?.fusemotion) return;
@@ -18,6 +20,11 @@ export function usePrevia() {
       if (d.tipo === "info") setInfo({ total: d.total, fps: d.fps, cenas: Array.isArray(d.cenas) ? d.cenas : [], efeitos: Array.isArray(d.efeitos) ? d.efeitos : [] });
       else if (d.tipo === "quadro") setQuadro(d.quadro);
       else if (d.tipo === "tocando") setTocando(d.tocando);
+      else if (d.tipo === "elementos" && Array.isArray(d.caixas)) {
+        const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1.2, Math.max(-0.2, v)) : 0);
+        const caixas = d.caixas.slice(0, 6).map((c: Caixa) => ({ x: num(c.x), y: num(c.y), w: num(c.w), h: num(c.h), texto: typeof c.texto === "string" ? c.texto.slice(0, 80) : undefined, cor: typeof c.cor === "string" ? c.cor.slice(0, 40) : undefined }));
+        setElementos({ n: Date.now(), caixas });
+      }
     };
     addEventListener("message", aoReceber);
     return () => removeEventListener("message", aoReceber);
@@ -31,7 +38,7 @@ export function usePrevia() {
     enviar({ tocar: sim });
     setTocando(sim);
   }, []);
-  return { ref, info, quadro, tocando, ir, tocar };
+  return { ref, info, quadro, tocando, ir, tocar, elementos };
 }
 export type Ponte = ReturnType<typeof usePrevia>;
 

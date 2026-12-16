@@ -50,7 +50,21 @@ function conversa(id: string): Evento[] {
   return h;
 }
 
+/** Avisos das IAs que chegam em inglês (limite de uso, erro do programa) viram frases do dono. */
+export function traduzir(t: string): string {
+  const limite = /hit your ([\w-]+) limit.*?resets\s+(\d{1,2})(?::(\d{2}))?\s*([ap]m)/i.exec(t);
+  if (limite) {
+    const h = (Number(limite[2]) % 12) + (limite[4].toLowerCase() === "pm" ? 12 : 0);
+    return `O limite de uso desta conta acabou. Ela volta às ${h}h${limite[3] ?? "00"}. Troque a conta em Contas e equipe ou espere e clique em Continuar.`;
+  }
+  if (/hit your .*limit|out of usage credits|usage limit reached|rate limit/i.test(t)) return "O limite de uso desta conta acabou. Troque a conta em Contas e equipe ou espere e clique em Continuar.";
+  return t.replace(/^(Erro:\s*)?Claude Code returned an error result:\s*/i, "");
+}
+
 function emitir(id: string, e: Evento) {
+  if (e.tipo === "mensagem") e = { ...e, texto: traduzir(e.texto) };
+  else if (e.tipo === "etapa") e = { ...e, frase: traduzir(e.frase) };
+  else if (e.tipo === "fim" && e.erro) e = { ...e, erro: traduzir(e.erro) };
   if (!PASSAGEIROS.has(e.tipo)) {
     const h = conversa(id);
     h.push(e);
@@ -122,7 +136,11 @@ function promptAutor(p: Projeto, comImagens: boolean, comClipes: boolean): strin
     ``,
     `Cada cena é um arquivo: src/cenas/cena-1.tsx até src/cenas/cena-${p.roteiro.falas.length}.tsx, uma por fala, hoje em rascunho. Crie cada uma assim:`,
     `- Troque o arquivo inteiro. Ele exporta a cena (export default), nome (curto, ex.: "Abertura"), minimo (quadros que o desenho precisa; a cena já estica para caber a fala) e, se quiser, efeitos: [[quadro, 'sfx-pop.wav', 0.4]] (também há sfx-ding.wav). O tipo está em src/tempos.ts. Não deixe nada importado de ../rascunho.`,
-    `- O dono não vê código: ele assiste à prévia da cena, que atualiza a cada vez que você salva. Trabalhe na ordem, uma cena de cada vez, e monte cada cena em etapas visíveis, salvando a cada etapa: 1) fundo e cores; 2) cada elemento novo, um por vez (título, imagem, ícones, detalhes); 3) os movimentos e transições. Comece a primeira cena logo, sem planejar tudo antes.`,
+    `- O dono não vê código: ele assiste à prévia da cena, que atualiza na hora a cada gravação, e quer ver a cena nascer peça por peça. Trabalhe na ordem, uma cena de cada vez, e construa cada cena assim, sem pular etapa:`,
+    `  1. Primeiro grave o arquivo da cena só com o fundo (cor, degradê ou textura) e os exports nome e minimo. Nada mais nessa gravação. Faça isso logo, sem planejar o vídeo inteiro antes.`,
+    `  2. Depois acrescente UM elemento por gravação, com a ferramenta de edição: o título; na gravação seguinte, o estilo do título (fonte, cor, tamanho, sombra); depois o próximo elemento (imagem, ícone, forma, legenda), e assim por diante, sempre um por vez.`,
+    `  3. Só com todos os elementos no lugar, em gravações separadas, ponha os movimentos de cada elemento e as transições.`,
+    `  Nunca escreva a cena inteira de uma vez. Cada gravação precisa deixar a cena funcionando, sem erro, porque ela aparece na hora para o dono.`,
     comImagens
       ? `- Quando uma cena pedir uma imagem que não dá para fazer bem com código (foto de produto, objeto realista, personagem, ilustração detalhada), não desenhe: acrescente o pedido em imagens.json, uma lista [{"arquivo": "nome-curto.png", "descricao": "o que a imagem mostra, em detalhes"}], e use <Imagem nome="nome-curto.png" style={...} /> de src/imagem.tsx. Outra IA gera o PNG sem fundo e ele aparece sozinho. No máximo 6 imagens no vídeo; o resto (formas, ícones, textos, gráficos) faça com código.`
       : `- Faça tudo com código (formas, ícones, textos, gráficos, as telas e a logo enviadas). Não use imagem da internet.`,

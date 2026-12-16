@@ -1,44 +1,46 @@
-# Desenha os cursores 3D da prévia do Estúdio (web/src/assets/cursores/<cor>.png). Rode de novo para mudar as cores.
-# Seta com volume: lateral escura deslocada, face em degradê, brilho na borda de cima e sombra suave.
+# Desenha os cursores da prévia do Estúdio (web/src/assets/cursores/<cor>.png). Rode de novo para mudar as cores.
+# Seta clássica, fina e nítida: contorno branco, face em degradê com brilho de vidro e sombra curta. A ponta fica em (12, 8).
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
-CORES = {"claude": "#E07A52", "codex": "#19C37D", "antigravity": "#4C8DFF", "rosa": "#FF4FD8", "ciano": "#37D7FF", "lima": "#C6FF00"}
+CORES = {"claude": "#E8734A", "codex": "#10A37F", "antigravity": "#3B82F6", "rosa": "#EC4899", "ciano": "#06B6D4", "lima": "#C6FF00"}
 S = 8  # desenha 8x maior e reduz: borda lisa
-TAM = 112
-SETA = [(0, 0), (0, 70), (17, 54), (29, 81), (42, 75), (30, 49), (53, 49)]  # ponta em (0, 0)
+TAM = 96
+SETA = [(0, 0), (0, 22), (5.2, 17), (8.8, 25.2), (12.4, 23.6), (8.9, 15.6), (16, 15.6)]
+ESCALA = 2.6
 saida = Path(__file__).resolve().parent.parent / "web" / "src" / "assets" / "cursores"
 saida.mkdir(parents=True, exist_ok=True)
 
 def rgb(h): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 def mistura(a, b, t): return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
-def pts(dx, dy, e=1.0): return [((x * e + 14 + dx) * S, (y * e + 10 + dy) * S) for x, y in SETA]
+def pts(dx=0, dy=0): return [((x * ESCALA + 12 + dx) * S, (y * ESCALA + 8 + dy) * S) for x, y in SETA]
 
 for nome, hexa in CORES.items():
     c = rgb(hexa)
     W = TAM * S
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    # Sombra curta e macia, como de um cursor de sistema.
     sombra = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    ImageDraw.Draw(sombra).polygon(pts(7, 9), fill=(0, 0, 0, 150))
-    img = Image.alpha_composite(img, sombra.filter(ImageFilter.GaussianBlur(6 * S)))
-    # Volume: várias camadas da lateral, da mais funda (escura) para a face.
-    d = ImageDraw.Draw(img)
-    for i in range(6, 0, -1):
-        d.polygon(pts(i * 0.8, i * 0.9), fill=mistura(c, (0, 0, 0), 0.55 - i * 0.03) + (255,))
-    # Face em degradê vertical, recortada pela seta.
+    ImageDraw.Draw(sombra).polygon(pts(2.2, 3), fill=(0, 0, 0, 120))
+    img = Image.alpha_composite(img, sombra.filter(ImageFilter.GaussianBlur(3 * S)))
+    # Contorno branco: a seta inteira em branco, um pouco maior por baixo da face.
+    contorno = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    ImageDraw.Draw(contorno).line(pts() + [pts()[0]], fill=(255, 255, 255, 255), width=int(5.5 * S), joint="curve")
+    ImageDraw.Draw(contorno).polygon(pts(), fill=(255, 255, 255, 255))
+    img = Image.alpha_composite(img, contorno)
+    # Face em degradê diagonal: clara na ponta, a cor no meio, um pouco mais escura no rabo.
     face = Image.new("RGBA", (W, W))
     fd = ImageDraw.Draw(face)
     for y in range(W):
         t = y / W
-        fd.line([(0, y), (W, y)], fill=mistura(mistura(c, (255, 255, 255), 0.45), mistura(c, (0, 0, 0), 0.15), min(1, t * 1.6)) + (255,))
+        fd.line([(0, y), (W, y)], fill=mistura(mistura(c, (255, 255, 255), 0.28), mistura(c, (0, 0, 0), 0.18), min(1, max(0, (t - 0.08) * 2.4))) + (255,))
     mascara = Image.new("L", (W, W), 0)
-    ImageDraw.Draw(mascara).polygon(pts(0, 0), fill=255)
+    ImageDraw.Draw(mascara).polygon(pts(), fill=255)
     img.paste(face, (0, 0), mascara)
-    # Contorno claro fino e brilho na aresta de cima.
-    d = ImageDraw.Draw(img)
-    d.line(pts(0, 0) + [pts(0, 0)[0]], fill=(255, 255, 255, 235), width=int(2.2 * S), joint="curve")
-    brilho = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    ImageDraw.Draw(brilho).line([pts(0, 0)[1], pts(0, 0)[0], pts(0, 0)[6]], fill=(255, 255, 255, 200), width=int(4 * S))
-    img = Image.alpha_composite(img, brilho.filter(ImageFilter.GaussianBlur(1.5 * S)))
+    # Brilho de vidro na metade de cima da face.
+    brilho = Image.new("L", (W, W), 0)
+    ImageDraw.Draw(brilho).polygon([pts()[0], pts()[1], ((0.3 * ESCALA + 12) * S, (12 * ESCALA + 8) * S), ((9 * ESCALA + 12) * S, (9 * ESCALA + 8) * S)], fill=70)
+    branco = Image.new("RGBA", (W, W), (255, 255, 255, 255))
+    img.paste(branco, (0, 0), Image.composite(brilho, Image.new("L", (W, W), 0), mascara).filter(ImageFilter.GaussianBlur(2 * S)))
     img.resize((TAM, TAM), Image.LANCZOS).save(saida / f"{nome}.png", optimize=True)
     print("ok", nome)

@@ -61,6 +61,33 @@ async function carregar(): Promise<Filme> {
   return { video: v.Video, total: v.TOTAL, cenas: v.CENAS, efeitos: v.EFEITOS };
 }
 
+/**
+ * Onde apareceu cada elemento novo: depois de cada arquivo que a IA salva, compara os textos e as cores visíveis com
+ * os de antes e manda as caixas (de 0 a 1 na tela) para o estúdio mover o cursor da IA até lá.
+ */
+type Caixa = { x: number; y: number; w: number; h: number; texto?: string; cor?: string };
+const vistos = new Set<string>();
+function procurarNovos() {
+  const caixas: Caixa[] = [];
+  const W = innerWidth, H = innerHeight;
+  for (const el of document.querySelectorAll<HTMLElement>('#raiz *')) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H) continue;
+    const proprio = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent?.trim()).join(' ').trim();
+    const estilo = getComputedStyle(el);
+    const cor = estilo.backgroundColor !== 'rgba(0, 0, 0, 0)' ? estilo.backgroundColor : estilo.backgroundImage !== 'none' ? estilo.backgroundImage.slice(0, 60) : '';
+    const chave = proprio ? `t:${proprio}` : cor ? `c:${cor}:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : '';
+    if (!chave || vistos.has(chave)) continue;
+    vistos.add(chave);
+    caixas.push({ x: r.left / W, y: r.top / H, w: r.width / W, h: r.height / H, texto: proprio || undefined, cor: proprio ? undefined : estilo.backgroundColor });
+  }
+  if (caixas.length) avisar({ tipo: 'elementos', caixas: caixas.slice(-6) });
+}
+// Cena animada: um elemento pode só entrar mais tarde no loop. Confere algumas vezes depois de cada gravação.
+const conferir = () => [300, 1200, 2500].forEach((ms) => setTimeout(procurarNovos, ms));
+conferir(); // a primeira gravação da cena abre a prévia do zero: o que já está nela também conta
+import.meta.hot?.on('vite:afterUpdate', () => conferir());
+
 const raiz = createRoot(document.getElementById('raiz')!);
 carregar().then(
   (filme) => raiz.render(<Previa filme={filme} />),

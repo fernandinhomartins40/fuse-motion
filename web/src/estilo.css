@@ -206,16 +206,25 @@ h2.secao small { margin-left: auto; font-size: 14px; font-weight: 400; color: va
 .criando p { margin: 0; font: 600 clamp(18px, 3vh, 26px)/1.2 Inter, sans-serif; letter-spacing: -.02em; }
 /* Cursores 3D dos agentes por cima da prévia (Agentes.tsx). A ponta da seta fica no ponto (x, y). */
 .agentes { position: absolute; inset: 0; container-type: size; pointer-events: none; overflow: hidden; z-index: 2; }
-.cursor-ia { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: transform 1.3s cubic-bezier(.65, 0, .25, 1); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--tom) 55%, transparent)); }
-.cursor-ia img { position: absolute; left: -9px; top: -6px; width: 68px; height: 68px; }
-.cursor-ia .anel { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 40%, var(--tom) 70%, #fff 76%, transparent 82%); -webkit-mask: radial-gradient(closest-side, transparent 72%, #000 76%, #000 92%, transparent 96%); mask: radial-gradient(closest-side, transparent 72%, #000 76%, #000 92%, transparent 96%); filter: drop-shadow(0 0 6px var(--tom)) blur(.4px); animation: gira 1.4s linear infinite; }
-.cursor-ia .clique { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--tom); animation: clique .6s ease-out forwards; }
-@keyframes clique { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
-.cursor-ia .rotulo { position: absolute; left: 44px; top: 46px; padding: 3px 9px; border-radius: 99px; background: var(--tom); color: #08090a; font: 700 11px/1.4 Inter, sans-serif; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
-.digitando { position: absolute; max-width: 40cqw; padding: 7px 11px; transform: translate(-6px, calc(-100% - 12px)); border: 2px solid; border-radius: 9px; background: rgba(8,9,10,.78); backdrop-filter: blur(6px); color: #fff; font: 700 clamp(12px, 3.6cqw, 22px)/1.25 Inter, sans-serif; overflow-wrap: anywhere; }
-.digitando i { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; animation: pisca 1s steps(1) infinite; }
+.cursor-ia { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: transform 0.7s cubic-bezier(.3, .7, .2, 1), opacity .4s; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tom) 45%, transparent)); }
+.cursor-ia.oculto-cursor { opacity: 0; }
+.cursor-ia img { position: absolute; left: -5px; top: -3px; width: 40px; height: 40px; }
+.cursor-ia .anel { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 55%, var(--tom) 80%, #fff 85%, transparent 90%); -webkit-mask: radial-gradient(closest-side, transparent 82%, #000 86%, #000 96%, transparent 100%); mask: radial-gradient(closest-side, transparent 82%, #000 86%, #000 96%, transparent 100%); filter: drop-shadow(0 0 4px var(--tom)); animation: gira 1.2s linear infinite; }
+.cursor-ia .clique { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--tom); animation: clique .5s ease-out forwards; }
+@keyframes clique { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.cursor-ia .rotulo { position: absolute; left: 22px; top: 26px; padding: 2px 8px; border-radius: 6px; background: var(--tom); color: #fff; font: 600 11px/1.5 Inter, sans-serif; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+.cursor-ia .rotulo.esquerda { left: auto; right: 6px; top: 30px; }
+/* Caixa de seleção do elemento em que a IA está mexendo, como num editor de design. */
+.selecao { position: absolute; border: 1.5px solid var(--tom); border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.25); animation: selecao .25s ease-out; pointer-events: none; }
+@keyframes selecao { from { opacity: 0; transform: scale(1.03); } }
+.selecao span { position: absolute; left: -1.5px; bottom: 100%; margin-bottom: 4px; padding: 1px 7px; border-radius: 4px; background: var(--tom); color: #fff; font: 600 10.5px/1.6 Inter, sans-serif; white-space: nowrap; max-width: 60cqw; overflow: hidden; text-overflow: ellipsis; }
+.selecao i { position: absolute; width: 7px; height: 7px; background: #fff; border: 1.5px solid var(--tom); }
+.selecao i:nth-of-type(1) { left: -4px; top: -4px; } .selecao i:nth-of-type(2) { right: -4px; top: -4px; }
+.selecao i:nth-of-type(3) { left: -4px; bottom: -4px; } .selecao i:nth-of-type(4) { right: -4px; bottom: -4px; }
+.digitando { position: absolute; max-width: 40cqw; padding: 6px 10px; transform: translate(14px, 34px); border: 1.5px solid var(--tom); border-radius: 8px; background: rgba(8,9,10,.82); backdrop-filter: blur(6px); color: #fff; font: 600 clamp(11px, 3.2cqw, 18px)/1.3 Inter, sans-serif; overflow-wrap: anywhere; }
+.digitando i { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--tom); animation: pisca 1s steps(1) infinite; }
 @keyframes pisca { 50% { opacity: 0; } }
-.mancha { position: absolute; width: 30cqw; height: 30cqw; border-radius: 50%; transform: translate(-50%, -50%); mix-blend-mode: screen; animation: mancha 1.6s ease-out forwards; }
+.mancha { position: absolute; width: 18cqw; height: 18cqw; opacity: .6; border-radius: 50%; transform: translate(-50%, -50%); mix-blend-mode: screen; animation: mancha 1.6s ease-out forwards; }
 @keyframes mancha { from { transform: translate(-50%, -50%) scale(.05); opacity: .9; } to { transform: translate(-50%, -50%) scale(1.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cursor-ia { transition: none; } .cursor-ia .anel, .mancha { animation: none; } }
 
@@ -441,7 +450,6 @@ h2.secao small { margin-left: auto; font-size: 14px; font-weight: 400; color: va
 .etapas li.trabalhando > svg:first-child, .etapas li.feito > svg:first-child { color: var(--lima); }
 .etapas li.feito { color: var(--texto2); }
 .etapas li.erro { border-color: var(--erro); color: var(--erro); }
-.cursor-ia .rotulo.esquerda { left: auto; right: 4px; top: 50px; }
 
 /* Marcas dos clientes */
 .marca-nova { height: 40px; max-width: 200px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 10px; background: var(--campo); font-size: 15px; }
