@@ -12,7 +12,7 @@ export default defineConfig({
     // Só a tela do app (outra porta do 127.0.0.1) lê daqui, para as fontes da prévia da marca.
     cors: { origin: /^http:\/\/127\.0\.0\.1:\d+$/ },
     // No app instalado, node_modules é um atalho para a pasta do instalador.
-    fs: { allow: ['.', realpathSync.native('.'), realpathSync.native('node_modules')] },
+    fs: { allow: ['.', realpathSync.native('node_modules')] },
   },
   optimizeDeps: { include: ['react', 'react-dom/client', 'remotion', '@remotion/player', '@remotion/three', 'three', '@react-three/fiber'] },
 });

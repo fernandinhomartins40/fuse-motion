@@ -1,5 +1,5 @@
 // Pastas, contas do Claude e do Codex e projetos de vídeo.
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,8 +8,13 @@ import { motorClaude } from "./motores/claude.js";
 import { motorCodex } from "./motores/codex.js";
 
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
+/** Cria a pasta e devolve o caminho sem nome curto do Windows (FULANO~1): o Vite recusa qualquer caminho com "~". */
+export function nomeLongo(pasta: string): string {
+  mkdirSync(pasta, { recursive: true });
+  return realpathSync.native(pasta);
+}
 /** Onde ficam os projetos e a oficina. O app do Windows aponta para %APPDATA%\fuse-motion. */
-export const DADOS = process.env.MOTION_DADOS || join(RAIZ, "data");
+export const DADOS = nomeLongo(process.env.MOTION_DADOS || join(RAIZ, "data"));
 /** Pasta com um node_modules para todos os vídeos (Remotion, Player, Vite); cada vídeo é uma subpasta. */
 export const OFICINA = join(DADOS, "oficina");
 /** Arquivos que o app instalado leva fora do asar (molde, oficina com node_modules). No desenvolvimento, a própria pasta. */

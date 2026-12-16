@@ -62,4 +62,4 @@ A chave privada fica fora do repositório (`%USERPROFILE%\.fuse-motion\licencas-
 
 ## Licenças de terceiros
 
-O Remotion é gratuito para pessoas e empresas de até 3 funcionários; acima disso, pede licença de empresa (quem usa o app também conta). Confirmar com o Remotion o caso de vender um app que o leva dentro: https://www.remotion.dev/docs/license/faq
+O Remotion é gratuito para pessoas e empresas de até 3 funcionários; acima disso, pede licença de empresa. Confirmar com o Remotion o caso de vender um app que o leva dentro: https://www.remotion.dev/docs/license/faq
