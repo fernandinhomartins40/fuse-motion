@@ -1,5 +1,5 @@
 // Tipos e chamadas ao servidor local (src/servidor.ts).
-export interface Estilo { id: string; nome: string; categoria: "produto" | "tipografia" | "3d"; fonte: string; resumo: string; direcao: string }
+export interface Estilo { id: string; nome: string; categoria: string; resumo: string; direcao: string }
 export interface Conta { id: string; nome: string; provedor: "claude" | "codex"; logado: boolean; email?: string; plano?: string }
 /** Ids das contas; sem roteiro = a mesma da animação, sem revisor = sem revisão. */
 export interface Equipe { roteiro?: string; autor: string; revisor?: string }
@@ -15,6 +15,7 @@ export interface Estado {
   chaves: { elevenlabs: boolean; openai: boolean };
   vozPadrao: { elevenlabs: string; openai: string };
   estilos: Estilo[];
+  galeria: string; // pasta das prévias no site: <id>.mp4 e <id>.webp
   fontes: { titulos: string[]; textos: string[] };
   projetos: { id: string; nome: string; estilo: string; video: boolean }[];
 }

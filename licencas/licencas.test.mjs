@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { abrirBanco, confirmarPedido, criarConta, criarConvite, liberarPcs } from "./banco.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
@@ -128,5 +131,29 @@ test("compra com Pix: libera uma vez só, não troca a senha de quem já é clie
   } finally {
     srv.close();
     asaas.close();
+  }
+});
+
+test("site: catálogo e prévias dos estilos, com pedaços de vídeo", async () => {
+  const pasta = mkdtempSync(join(tmpdir(), "fm-site-"));
+  writeFileSync(join(pasta, "a.mp4"), "0123456789");
+  writeFileSync(join(pasta, "estilos.json"), "[]");
+  const srv = criarServidor({ db: abrirBanco(":memory:"), chavePrivada: privada, pastaSite: pasta }).listen(0);
+  try {
+    const pedir = (a, range) => fetch(`http://127.0.0.1:${srv.address().port}/${a}`, { headers: range ? { range } : {} });
+    const json = await pedir("estilos.json");
+    assert.match(json.headers.get("content-type"), /json/);
+    assert.equal(json.headers.get("cache-control"), "no-cache");
+    assert.equal(await (await pedir("a.mp4")).text(), "0123456789");
+    for (const [range, texto, faixa] of [["bytes=0-", "0123456789", "bytes 0-9/10"], ["bytes=3-5", "345", "bytes 3-5/10"], ["bytes=8-99", "89", "bytes 8-9/10"]]) {
+      const r = await pedir("a.mp4", range);
+      assert.equal(r.status, 206);
+      assert.equal(r.headers.get("content-range"), faixa);
+      assert.equal(await r.text(), texto);
+    }
+    assert.equal((await pedir("a.mp4", "bytes=10-")).status, 416);
+  } finally {
+    srv.close();
+    rmSync(pasta, { recursive: true, force: true });
   }
 });

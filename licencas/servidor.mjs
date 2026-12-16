@@ -8,7 +8,7 @@ import { autorizar, Aviso, bloquear, conferirAdmin, criarAdmin, criarConta, lerA
 import { criarCompras } from "./compra.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 
-const TIPOS = { ".html": "text/html; charset=utf-8", ".webp": "image/webp", ".png": "image/png" };
+const TIPOS = { ".html": "text/html; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".json": "application/json; charset=utf-8", ".mp4": "video/mp4" };
 const SESSAO = 12 * 3600_000;
 
 /** Lê o site inteiro uma vez: só o que está nesta lista pode ser servido. */
@@ -104,8 +104,18 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
         if (url.pathname === "/api/pedido") return responder(200, await compras.consultar(url.searchParams.get("id")));
         const arquivo = site.get(url.pathname);
         if (!arquivo) return responder(404, { erro: "Não encontrado." });
-        res.writeHead(200, { "content-type": arquivo.tipo, "content-length": arquivo.corpo.length, "cache-control": arquivo.tipo.startsWith("text/html") ? "no-cache" : "public, max-age=86400" });
-        return res.end(req.method === "HEAD" ? undefined : arquivo.corpo);
+        const tamanho = arquivo.corpo.length;
+        const cabecalhos = { "content-type": arquivo.tipo, "accept-ranges": "bytes", "cache-control": /html|json/.test(arquivo.tipo) ? "no-cache" : "public, max-age=86400" };
+        // O player de vídeo pede pedaços do arquivo ("bytes=0-", "bytes=500-999").
+        const faixa = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+        const de = faixa ? Number(faixa[1]) : 0;
+        const ate = faixa?.[2] ? Math.min(Number(faixa[2]), tamanho - 1) : tamanho - 1;
+        if (faixa && de > ate) {
+          res.writeHead(416, { "content-range": `bytes */${tamanho}` });
+          return res.end();
+        }
+        res.writeHead(faixa ? 206 : 200, { ...cabecalhos, "content-length": ate - de + 1, ...(faixa && { "content-range": `bytes ${de}-${ate}/${tamanho}` }) });
+        return res.end(req.method === "HEAD" ? undefined : arquivo.corpo.subarray(de, ate + 1));
       }
       const publica = Object.hasOwn(publicas, url.pathname);
       const rota = publica ? publicas[url.pathname] : Object.hasOwn(doPainel, url.pathname) ? doPainel[url.pathname] : undefined;

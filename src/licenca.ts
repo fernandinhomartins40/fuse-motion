@@ -2,9 +2,8 @@
 // sem internet, até `validoAte` (14 dias sem renovar ou o fim da licença). Formato do passe: licencas/passe.mjs.
 import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { hostname } from "node:os";
-import { join } from "node:path";
 import { Entry } from "@napi-rs/keyring";
-import { lerJson, RAIZ } from "./config.js";
+import { enderecoSite } from "./config.js";
 
 const CHAVE_PUBLICA = createPublicKey(`-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEADtlF4j7lUSXkl2LVwD9PomoWEdyHxqNdW3m4xg89zFU=
@@ -12,7 +11,6 @@ MCowBQYDK2VwAyEADtlF4j7lUSXkl2LVwD9PomoWEdyHxqNdW3m4xg89zFU=
 
 /** Só o app instalado exige licença; `npm start` (desenvolvimento) não. */
 export const licencaExigida = () => process.env.MOTION_EXIGIR_LICENCA === "1";
-const servidor = (): string => process.env.MOTION_LICENCAS || lerJson<{ fusemotion?: { licencas?: string } }>(join(RAIZ, "package.json")).fusemotion?.licencas || "";
 
 const cofre = (nome: string) => new Entry("fuse-motion", nome);
 const ler = (nome: string) => {
@@ -60,9 +58,9 @@ export function estadoLicenca() {
 }
 
 async function pedir(rota: string, corpo: object): Promise<{ passe?: string; erro?: string; status: number }> {
-  const base = servidor();
+  const base = enderecoSite();
   if (!base) return { erro: "Servidor de licenças não configurado nesta versão.", status: 0 };
-  const r = await fetch(`${base.replace(/\/$/, "")}${rota}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(15_000) });
+  const r = await fetch(`${base}${rota}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(15_000) });
   return { status: r.status, ...((await r.json().catch(() => ({}))) as object) };
 }
 

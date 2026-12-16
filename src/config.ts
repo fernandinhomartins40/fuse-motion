@@ -47,6 +47,8 @@ export function gravarJson(arquivo: string, dado: unknown): void {
   writeFileSync(temp, JSON.stringify(dado, null, 2) + "\n", "utf8");
   renameSync(temp, arquivo);
 }
+/** Site do Fusemotion: login da licença e catálogo de estilos. */
+export const enderecoSite = (): string => (process.env.MOTION_LICENCAS || lerJson<{ fusemotion?: { licencas?: string } }>(join(RAIZ, "package.json")).fusemotion?.licencas || "").replace(/\/$/, "");
 export const lerJson = <T>(arquivo: string): T => JSON.parse(readFileSync(arquivo, "utf8").replace(/^﻿/, ""));
 
 // ---------- Projetos de vídeo ----------

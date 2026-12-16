@@ -2,23 +2,19 @@ import { useState } from "react";
 import { ArrowRight, Check, Search, Sparkles, Star } from "lucide-react";
 import type { Estado, Projeto } from "./api";
 import { Miniatura } from "./Miniatura";
-import { Previa, usePrevia } from "./Previa";
 
-const FILTROS = [
-  ["todos", "Todos"],
-  ["produto", "Produto"],
-  ["tipografia", "Tipografia"],
-  ["3d", "3D"],
-  ["favoritos", "Favoritos"],
-] as const;
+const NOMES: Record<string, string> = { tipografia: "Tipografia", produto: "Produto", "3d": "3D", ilustracao: "Ilustração", abstrato: "Abstrato", retro: "Retrô" };
 const lerFavoritos = (): string[] => JSON.parse(localStorage.getItem("fusemotion:favoritos") ?? "[]");
 
-/** Passo 1: galeria de estilos à esquerda, a prévia real do vídeo à direita. */
+/** Passo 1: galeria de estilos à esquerda, a prévia do estilo escolhido à direita. Tudo vem do site. */
 export function PassoEstilo({ estado, projeto, mudar, proximo }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; proximo: () => void }) {
-  const ponte = usePrevia();
   const [busca, setBusca] = useState("");
-  const [filtro, setFiltro] = useState<(typeof FILTROS)[number][0]>("todos");
+  const [filtro, setFiltro] = useState("todos");
   const [favoritos, setFavoritos] = useState(lerFavoritos);
+  const [sobre, setSobre] = useState<string>();
+  const [semVideo, setSemVideo] = useState<string>();
+  const filtros = [["todos", "Todos"], ...[...new Set(estado.estilos.map((e) => e.categoria))].map((c) => [c, NOMES[c] ?? c]), ["favoritos", "Favoritos"]];
+  const atual = estado.estilos.find((e) => e.id === projeto.estilo) ?? estado.estilos[0];
   const termo = busca.trim().toLowerCase();
   const lista = estado.estilos.filter(
     (e) =>
@@ -42,18 +38,18 @@ export function PassoEstilo({ estado, projeto, mudar, proximo }: { estado: Estad
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={`Buscar entre ${estado.estilos.length} estilos`} />
           </label>
           <div className="filtros" role="group" aria-label="Filtrar estilos">
-            {FILTROS.map(([id, nome]) => (
+            {filtros.map(([id, nome]) => (
               <button key={id} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{nome}</button>
             ))}
           </div>
           <div className="grade-estilos" role="radiogroup" aria-label="Estilos">
             {lista.map((e) => {
-              const sel = e.id === projeto.estilo;
+              const sel = e.id === atual.id;
               return (
                 <div key={e.id} className="estilo">
-                  <button className="escolher" role="radio" aria-checked={sel} title={e.resumo} onClick={() => mudar({ estilo: e.id })}>
+                  <button className="escolher" role="radio" aria-checked={sel} title={e.resumo} onClick={() => mudar({ estilo: e.id })} onMouseEnter={() => setSobre(e.id)} onMouseLeave={() => setSobre(undefined)}>
                     <div className="mini">
-                      <Miniatura id={e.id} />
+                      <Miniatura key={e.id} base={`${estado.galeria}/${e.id}`} tocar={sobre === e.id} />
                       {sel && <span className="marcado"><Check size={18} strokeWidth={3} /></span>}
                     </div>
                     <b>{e.nome}</b>
@@ -68,7 +64,16 @@ export function PassoEstilo({ estado, projeto, mudar, proximo }: { estado: Estad
           {!lista.length && <p className="vazio-lista">{filtro === "favoritos" ? "Nenhum favorito ainda. Passe o mouse num estilo e toque na estrela." : "Nenhum estilo com esse nome."}</p>}
         </section>
         <section className="coluna palco pontilhado" aria-label="Prévia">
-          <Previa estado={estado} projeto={projeto} ponte={ponte} />
+          <div className="quadro-area">
+            <div className="quadro">
+              {semVideo === atual.id ? (
+                <div className="vazio">Sem internet para mostrar a prévia. O estilo funciona mesmo assim.</div>
+              ) : (
+                <video key={atual.id} src={`${estado.galeria}/${atual.id}.mp4`} poster={`${estado.galeria}/${atual.id}.webp`} aria-label={`Prévia do estilo ${atual.nome}`} autoPlay muted loop playsInline controls disablePictureInPicture controlsList="nodownload nofullscreen noremoteplayback" onError={() => setSemVideo(atual.id)} />
+              )}
+            </div>
+          </div>
+          <p className="sobre-estilo"><b>{atual.nome}</b>{atual.resumo}</p>
         </section>
       </main>
       <div className="barra">

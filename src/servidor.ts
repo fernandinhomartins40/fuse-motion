@@ -5,9 +5,9 @@ import { basename, join } from "node:path";
 import express from "express";
 import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves.js";
 import { cenasDoProjeto } from "./cenas.js";
-import { criarProjeto, ehAtalho, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, usarAchada } from "./contas.js";
-import { ESTILOS, FONTES } from "./estilos.js";
+import { atualizarEstilos, estilos, FONTES } from "./estilos.js";
 import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
 import { entrar, estadoLicenca, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
 import { hostLocal, origemLocal } from "./origem.js";
@@ -147,7 +147,9 @@ const arquivosDe = (id: string, pasta: string) => {
   return existsSync(dir) ? readdirSync(dir).filter((n) => /\.(png|jpe?g|webp|svg)$/i.test(n)) : [];
 };
 
-app.get("/api/estado", (_req, res) => {
+const primeiraBusca = atualizarEstilos();
+app.get("/api/estado", async (_req, res) => {
+  await primeiraBusca; // a galeria já abre com os estilos do site
   res.json({
     oficina,
     erroOficina: oficina === "erro" ? erroOficina : undefined,
@@ -156,7 +158,8 @@ app.get("/api/estado", (_req, res) => {
     equipe: equipePadrao(),
     chaves: { elevenlabs: !!lerChave("elevenlabs"), openai: !!lerChave("openai") },
     vozPadrao: VOZ_PADRAO,
-    estilos: ESTILOS,
+    estilos: estilos(),
+    galeria: `${enderecoSite()}/estilos`,
     fontes: FONTES,
     projetos: listarProjetos().map((p) => ({ id: p.id, nome: p.nome, estilo: p.estilo, video: !!p.video })),
   });
@@ -166,7 +169,7 @@ app.post("/api/projetos", (req, res) => {
   const nome = String(req.body?.nome ?? "").trim().slice(0, 80);
   if (!nome) return void res.status(400).json({ erro: "Dê um nome ao vídeo." });
   const p = criarProjeto(nome, {
-    estilo: ESTILOS[0].id,
+    estilo: estilos()[0].id,
     marca: { nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa.", fontes: { titulos: "Anton", textos: "Inter" } },
     roteiro: { falas: [`Conheça ${nome}.`, "Tudo o que você precisa, na palma da sua mão.", `${nome}. Baixe agora.`], pronuncia: {}, pedido: "" },
     voz: { provedor: lerChave("elevenlabs") ? "elevenlabs" : "nenhuma", vozId: VOZ_PADRAO.elevenlabs },
@@ -190,7 +193,7 @@ app.put("/api/projetos/:id", (req, res) => {
   const p = projetoOu404(req.params.id, res);
   if (!p) return;
   const b = req.body ?? {};
-  if (typeof b.estilo === "string" && ESTILOS.some((e) => e.id === b.estilo)) p.estilo = b.estilo;
+  if (typeof b.estilo === "string" && estilos().some((e) => e.id === b.estilo)) p.estilo = b.estilo;
   if (b.marca) {
     const cores = b.marca.cores ?? {};
     if (!["principal", "clara", "escura", "fundo"].every((k) => cor(cores[k]))) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
@@ -310,7 +313,7 @@ app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(web, "index.html")));
 
 prepararOficina();
 void renovarPasse();
-setInterval(() => void renovarPasse(), 6 * 3600e3).unref();
+setInterval(() => (void renovarPasse(), void atualizarEstilos()), 6 * 3600e3).unref();
 const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fusemotion em http://127.0.0.1:${PORTA}`));
 const sair = () => {
   cancelarLogin();

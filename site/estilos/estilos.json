@@ -1,0 +1,506 @@
+[
+  {
+    "id": "lancamento-app",
+    "nome": "Lançamento de app",
+    "categoria": "produto",
+    "resumo": "Celular 3D com as telas do app, objetos 3D em volta e fecho com a marca.",
+    "direcao": "Visual: celular 3D com as telas do cliente como protagonista, sobre fundo chapado na cor principal com grade de pontos discreta; objetos 3D arredondados ligados ao produto flutuam na borda. Aproveite a técnica de src/exemplos/Celular.tsx. Movimento: o celular entra girando e assenta com mola; a câmera avança devagar; a cada fala a tela troca e o aparelho vira alguns graus; os objetos boiam em ritmos diferentes. Textos grandes e curtos, acima ou atrás do aparelho. Transições: o celular avança até a tela cobrir o quadro e vira o fundo da cena seguinte. Fecho: logo, nome e site. Evite: celular parado, tela ilegível e mais de três objetos ao mesmo tempo."
+  },
+  {
+    "id": "tipografia-cinetica",
+    "nome": "Tipografia cinética",
+    "categoria": "tipografia",
+    "resumo": "Palavras gigantes que batem no ritmo da voz, uma de cada vez.",
+    "direcao": "Visual: só tipografia. Uma ou duas palavras por vez ocupam de 80 a 95% da largura, com a palavra cheia no centro e cópias em contorno acima e abaixo. Fundo chapado que alterna entre escuro, cor principal e claro. Movimento: cada palavra entra na sílaba forte da fala, com escala, esticada vertical ou deslize de 6 a 10 quadros e freada firme; as cópias em contorno seguem com 2 quadros de atraso. Destaque a palavra-chave com tamanho ou cor invertida. Transições: corte seco na batida com troca de cor de fundo. Evite: frase inteira na tela, texto pequeno e duas entradas iguais seguidas."
+  },
+  {
+    "id": "render-3d",
+    "nome": "3D Render",
+    "categoria": "3d",
+    "resumo": "Objetos 3D com luz de estúdio, sombras suaves e câmera em movimento.",
+    "direcao": "Visual: estúdio claro de fundo infinito com objetos 3D brilhantes e arredondados (ThreeCanvas de @remotion/three, meshPhysicalMaterial com clearcoat, luz principal suave, luz de recorte e ambiente com painéis claros). Um objeto principal por cena, ligado ao que a fala diz, na cor do cliente. Texto grande atrás do objeto, para dar profundidade. Movimento: a câmera orbita devagar, de 10 a 20 graus por cena; os objetos entram com mola e giram com peso. Transições: os objetos se juntam, trocam de forma ou passam na frente da lente. Fecho: a logo em volume 3D, com o nome embaixo. Evite: material fosco sem reflexo, luz chapada, objeto tampando a palavra inteira e qualquer número aleatório que mude entre quadros."
+  },
+  {
+    "id": "liquid-motion",
+    "nome": "Liquid Motion",
+    "categoria": "abstrato",
+    "resumo": "Gotas que se juntam, se separam e escorrem entre as cenas.",
+    "direcao": "Visual: massa líquida brilhante na cor principal sobre fundo escuro, feita com círculos e filtro SVG de desfoque com contraste (gooey) ou com a técnica de src/exemplos/Liquido.tsx. Os textos ficam dentro da gota maior. Movimento: as gotas se atraem, se fundem e pingam; a borda nunca para de ondular; o texto infla junto com a gota. Transições: uma onda sobe e cobre a tela, trocando a cor do fundo. Fecho: as gotas se juntam e formam a logo, com um pingo caindo no fim. Evite: bordas duras, texto saindo da gota e movimento linear."
+  },
+  {
+    "id": "aurora-vidro",
+    "nome": "Aurora",
+    "categoria": "produto",
+    "resumo": "Luzes desfocadas ao fundo e cartões de vidro por cima.",
+    "direcao": "Visual: fundo escuro com três ou quatro manchas de luz muito desfocadas nas cores da marca; o conteúdo fica em cartões de vidro com borda clara fina, fundo translúcido, desfoque do que está atrás e reflexo no canto. Letras limpas, peso médio, com bastante respiro. Movimento: as luzes andam devagar o tempo todo; os cartões sobem 40 px com desfoque que some; um brilho atravessa a borda. Transições: um cartão cresce e vira o próximo quadro, ou as luzes tomam a tela. Evite: excesso de cartões, contraste baixo no texto e luz piscando."
+  },
+  {
+    "id": "legenda-viral",
+    "nome": "Legenda viral",
+    "categoria": "tipografia",
+    "resumo": "Uma palavra por vez, com contorno grosso e pulo, como nos vídeos que viralizam.",
+    "direcao": "Visual: palavras em caixa alta, itálico pesado, com contorno preto grosso e sombra dura, no centro da tela; fundo com raios giratórios em tons da cor escura da marca. Movimento: cada palavra da fala aparece sozinha, no tempo da voz, pulando de 130% para 100% em 4 a 6 quadros e inclinada de 2 a 5 graus; a palavra importante muda de cor, fica maior e solta traços em volta. Ponha um ícone grande quando a fala citar algo concreto. Transições: flash curto ou giro do fundo na troca de frase. Evite: duas linhas de legenda, palavra fora do tempo da fala e mais de três cores de texto."
+  },
+  {
+    "id": "bento",
+    "nome": "Bento",
+    "categoria": "produto",
+    "resumo": "Cartões de tamanhos diferentes que se encaixam e contam cada benefício.",
+    "direcao": "Visual: grade de cartões arredondados de tamanhos variados (bento grid) com espaço igual entre eles; um cartão grande na cor principal leva a frase e os menores levam número, ícone, gráfico ou mini tela. Movimento: os cartões chegam um a um com mola e se reorganizam a cada fala: o que está sendo citado cresce e os outros encolhem, sem nunca se sobrepor; dentro de cada cartão algo se mexe. Transições: um cartão cresce até cobrir a tela. Fecho: os cartões se recolhem e sobra a logo. Evite: cartões do mesmo tamanho, mais de seis por cena e dado que o cliente não informou."
+  },
+  {
+    "id": "vidro-3d",
+    "nome": "Vidro 3D",
+    "categoria": "3d",
+    "resumo": "Peças de vidro que distorcem o texto que está atrás.",
+    "direcao": "Visual: peças 3D de vidro (meshPhysicalMaterial com transmission, thickness, ior perto de 1.45 e um pouco de dispersion) na frente de texto enorme na cor principal; o texto precisa estar dentro da cena 3D, como placa com textura, para o vidro distorcer de verdade. Fundo quase preto e painéis de luz coloridos no ambiente para as bordas brilharem. Movimento: a peça gira e cruza a frase devagar, revelando as letras distorcidas; troque de forma a cada fala. Transições: o vidro chega perto da câmera e a cena seguinte aparece através dele. Fecho: a logo em vidro tingido na cor da marca. Evite: vidro escuro sem reflexo e texto coberto o tempo todo."
+  },
+  {
+    "id": "showreel-moldura",
+    "nome": "Showreel",
+    "categoria": "produto",
+    "resumo": "Cortes rápidos dentro de uma moldura de câmera, com contador.",
+    "direcao": "Visual: moldura fixa com cantos marcados, número da cena, contador de tempo e barra de progresso em JetBrains Mono pequena; dentro dela cada cena muda de técnica (tipografia, forma geométrica, produto, marca), com a paleta da marca amarrando tudo. Ponha a moldura em src/camada.tsx. Movimento: rápido e preciso, com um gesto forte por cena. Transições: corte seco na batida, às vezes com 2 quadros de cor chapada. Evite: moldura chamando mais atenção que o conteúdo, e transição lenta."
+  },
+  {
+    "id": "gradiente-vivo",
+    "nome": "Gradiente vivo",
+    "categoria": "abstrato",
+    "resumo": "Degradê colorido que respira atrás de textos limpos.",
+    "direcao": "Visual: degradê de malha com quatro ou cinco manchas grandes em tons próximos das cores da marca, com grão fino por cima; texto escuro ou claro, peso médio, grande e sozinho no centro. Movimento: as manchas trocam de lugar sem parar, bem devagar; o texto entra palavra por palavra com desfoque que some e subida curta. Transições: a mancha principal cresce e muda o tom do quadro. Evite: degradê parado, cores sujas na mistura e texto sobre área de pouco contraste."
+  },
+  {
+    "id": "brutalista",
+    "nome": "Brutalista",
+    "categoria": "tipografia",
+    "resumo": "Blocos pesados, bordas grossas e letreiros correndo.",
+    "direcao": "Visual: caixas com borda preta de 8 a 12 px, sombra dura deslocada, cor chapada e letras enormes que encostam nas bordas; grade aparente e sem cantos arredondados. Movimento: faixas de texto correm em sentidos opostos, blocos caem e param de uma vez, sem mola macia; a palavra-chave inverte as cores. Transições: blocos empurram a cena para fora do quadro. Fecho: logo em um quadro grande, nome em caixa alta e site em faixa preta. Evite: degradê, sombra desfocada, transparência e animação suave."
+  },
+  {
+    "id": "morph-interface",
+    "nome": "Interface que se transforma",
+    "categoria": "produto",
+    "resumo": "Um campo de busca vira cartão, que vira botão, que vira a marca.",
+    "direcao": "Visual: fundo claro neutro e um único elemento de interface no centro, com sombra suave. Movimento: o mesmo retângulo muda de largura, altura, raio e cor ao longo do vídeo: campo onde o texto é digitado, botão, cartão com o resultado, tela cheia; o conteúdo antigo some com desfoque antes de o novo aparecer. Interpole sempre o mesmo elemento, para parecer uma peça só. Transições: não há corte; a forma leva de uma cena à outra. Fecho: a forma se fecha na logo. Evite: trocar um elemento por outro, e várias janelas ao mesmo tempo."
+  },
+  {
+    "id": "keynote-minimalista",
+    "nome": "Keynote minimalista",
+    "categoria": "produto",
+    "resumo": "Muito espaço, uma frase por vez e o produto em destaque.",
+    "direcao": "Visual: fundo branco ou preto liso, uma frase curta no centro em Inter semibold e nada mais; depois o produto ou a tela do cliente entra grande, com luz suave. Só uma cor de destaque, a principal. Movimento: lento e caro: o texto entra com desfoque e leve escala, uma luz percorre as letras, o produto sobe com desaceleração longa. Transições: fusão curta ou aproximação contínua. Deixe o texto respirar por no mínimo um segundo. Evite: enfeites, ícones, mais de oito palavras por tela e mola com quique."
+  },
+  {
+    "id": "massinha",
+    "nome": "Massinha",
+    "categoria": "3d",
+    "resumo": "Personagens e objetos de massinha, em stop motion.",
+    "direcao": "Visual: cena 3D com material fosco de massinha (roughness alta, pequenas irregularidades na superfície, cantos bem redondos), cores chapadas e alegres, sombra longa de luz quente. Crie um personagem simples com olhos grandes, ou os objetos do produto, em massinha na cor da marca. Movimento: stop motion a 10 ou 12 quadros por segundo, travando o tempo com Math.floor(quadro / 3) * 3; a forma amassa e estica; o personagem reage ao que a fala diz. Transições: a massinha se amassa e vira outro objeto. Evite: brilho de plástico, movimento liso e texto fino."
+  },
+  {
+    "id": "synthwave",
+    "nome": "Synthwave",
+    "categoria": "retro",
+    "resumo": "Sol listrado, grade neon no chão e letras cromadas dos anos 80.",
+    "direcao": "Visual: céu roxo escuro com estrelas, sol listrado laranja e rosa no horizonte, montanhas em contorno e chão de grade neon em perspectiva; letras em itálico com degradê cromado e contorno brilhante. A cor do cliente entra na logo, na grade ou no brilho. Movimento: a grade corre sempre na direção da câmera; o título chega de longe e trava com um brilho; as listras do sol descem devagar. Transições: clarão horizontal ou a câmera acelera pela grade. Evite: texto em cima do sol sem contorno, e neon em todos os elementos."
+  },
+  {
+    "id": "colagem",
+    "nome": "Colagem",
+    "categoria": "ilustracao",
+    "resumo": "Papel rasgado, recortes e fotos do produto em camadas.",
+    "direcao": "Visual: mesa de papel claro com recortes de borda rasgada (clipPath irregular), papel pautado, meio-tom e blocos na cor da marca; fotos e telas do cliente aparecem recortadas, com margem branca e sombra curta. Uma palavra por recorte, levemente torta. Movimento: os papéis caem e colam com um tranco, a 12 quadros por segundo, e tremem um pouco a cada 6 quadros; camadas se acumulam na ordem da fala. Transições: uma folha grande cobre a cena. Evite: alinhamento perfeito, sombra longa e mais de seis recortes ao mesmo tempo."
+  },
+  {
+    "id": "cursor-demonstracao",
+    "nome": "Demonstração com cursor",
+    "categoria": "produto",
+    "resumo": "O cursor usa o produto enquanto a câmera acompanha cada clique.",
+    "direcao": "Visual: a tela do cliente em uma moldura limpa, com sombra funda, e um cursor grande e nítido. Movimento: o cursor anda em curva, desacelera antes do alvo e clica com uma onda curta; a câmera aproxima no ponto do clique e afasta para mostrar o resultado; botões afundam, barras enchem, textos são digitados. Cada fala é uma ação com começo e fim. Texto de apoio curto, fora da tela. Transições: o clique abre a cena seguinte. Evite: cursor em linha reta, cliques sem efeito e mostrar a tela inteira pequena demais para ler."
+  },
+  {
+    "id": "pixel-art",
+    "nome": "Pixel art",
+    "categoria": "retro",
+    "resumo": "Jogo 8 bits com personagem, moedas e fases.",
+    "direcao": "Visual: cenário de jogo de plataforma em blocos grandes de 12 a 16 px, paleta curta, sem suavização, com céu, chão e nuvens; letras desenhadas em grade de pixels. Desenhe tudo com retângulos em grade inteira. Movimento: posições sempre arredondadas para a grade e 12 quadros por segundo; o personagem corre, pula e pega moedas que são os benefícios do cliente; um placar sobe. Transições: cortina de blocos ou troca de fase. Fecho: tela de vitória com a logo em pixels. Evite: curvas lisas, rotação, degradê e pixels de tamanhos diferentes."
+  },
+  {
+    "id": "painel-de-dados",
+    "nome": "Painel de dados",
+    "categoria": "produto",
+    "resumo": "Números que sobem, gráficos que se desenham e anéis que enchem.",
+    "direcao": "Visual: fundo escuro, um número enorme em Inter com algarismos de largura fixa, um gráfico de linha ou barras na cor principal e anéis de progresso; rótulos pequenos e claros. Movimento: o número conta até o valor e freia; a linha se desenha junto, com um ponto na ponta; as barras crescem em sequência. Um dado por fala. Transições: o ponto do gráfico vira o elemento da cena seguinte. Use só números que o cliente informou no roteiro ou no pedido; sem números, mostre etapas ou comparações sem valor. Evite: inventar dado, muitos gráficos juntos e legenda minúscula."
+  },
+  {
+    "id": "metal-liquido",
+    "nome": "Metal líquido",
+    "categoria": "3d",
+    "resumo": "Cromo que derrete, muda de forma e vira a sua marca.",
+    "direcao": "Visual: forma orgânica 3D cromada (metalness 1, roughness perto de 0.05) sobre fundo preto, com painéis de luz brancos e toques das cores da marca no ambiente para os reflexos terem desenho; gotas menores em volta. Texto grande e apagado atrás, e a frase pequena e clara embaixo. Movimento: a superfície ondula por ruído suave dos vértices, estica e se recompõe; os reflexos correm. Transições: a massa cobre a lente e abre outra cena. Fecho: o metal assenta na forma da logo. Evite: ambiente sem luz, que deixa o cromo cinza, e ondulação nervosa."
+  },
+  {
+    "id": "y2k-cromado",
+    "nome": "Y2K",
+    "categoria": "retro",
+    "resumo": "Cromo, bolhas e brilhos da virada do milênio.",
+    "direcao": "Visual: fundo em degradê azul, lilás e verde claro, letras arredondadas em cromo prateado com relevo, bolhas translúcidas, anéis finos e estrelas de quatro pontas; a cor do cliente tinge as bolhas e o brilho. Movimento: as letras flutuam e um reflexo passa por elas; as estrelas piscam girando; as bolhas sobem. Transições: uma bolha cresce até cobrir a tela, ou clarão em estrela. Evite: cromo sem contraste com o fundo, mais de cinco estrelas por cena e aparência de site antigo mal feito."
+  },
+  {
+    "id": "vhs",
+    "nome": "VHS",
+    "categoria": "retro",
+    "resumo": "Fita dos anos 80 com chiado, data na tela e cor vazando.",
+    "direcao": "Visual: tela azul de videocassete ou cenas escuras com letras brancas de bordas vazadas em vermelho e ciano, linhas de varredura, chiado e faixa de ruído embaixo; play, contador e data em JetBrains Mono nos cantos. Use o efeito em src/camada.tsx. Movimento: a imagem treme de leve, desalinha por 3 quadros em momentos marcados e uma faixa de interferência sobe. Transições: avanço rápido da fita com linhas ou tela azul por 4 quadros. Evite: distorção constante que atrapalhe a leitura e data que não faça sentido para o cliente."
+  },
+  {
+    "id": "isometrico",
+    "nome": "Isométrico",
+    "categoria": "3d",
+    "resumo": "Cidade de blocos que se monta peça por peça.",
+    "direcao": "Visual: cena 3D com câmera ortográfica isométrica, base clara flutuando e blocos, prédios ou objetos do negócio do cliente em cores chapadas, com sombra suave; texto chapado no alto, fora da maquete. Movimento: as peças caem ou sobem em ondas e se encaixam com quique pequeno; a base gira poucos graus; um caminho de luz liga as partes citadas na fala. Transições: as peças afundam e outra maquete sobe no mesmo lugar. Fecho: a logo em volume sobre a base. Evite: perspectiva, peças demais e texto inclinado difícil de ler."
+  },
+  {
+    "id": "vetor-flat",
+    "nome": "Ilustração flat",
+    "categoria": "ilustracao",
+    "resumo": "Cenário colorido e personagem simpático em formas simples.",
+    "direcao": "Visual: ilustração vetorial chapada em SVG, com cenário de duas ou três camadas (céu, morros, objetos) e um personagem simples que representa o cliente ou quem compra; cores da marca e tons próximos, sem contorno. Movimento: o personagem acena, anda e reage com sobra de movimento nos braços; as camadas do fundo se deslocam em velocidades diferentes; objetos entram com mola. Transições: o cenário corre para o lado ou um círculo de cor se abre. Evite: rosto realista, detalhes finos e personagem parado."
+  },
+  {
+    "id": "hud-cyber",
+    "nome": "Cyberpunk",
+    "categoria": "abstrato",
+    "resumo": "Painel futurista com mira, grade de luz e leituras na tela.",
+    "direcao": "Visual: fundo quase preto com grade de luz em perspectiva, anéis de mira, cantos de alvo, onda de sinal e leituras em JetBrains Mono na cor principal com brilho; o título no centro tem bordas vazadas em rosa e ciano. Movimento: os anéis giram em velocidades diferentes, uma linha varre a tela, os números correm e travam quando o alvo é encontrado. Transições: falha digital de 4 a 6 quadros. Fecho: a mira trava na logo. Evite: leitura com palavra sem sentido, brilho em tudo e falha o tempo inteiro."
+  },
+  {
+    "id": "quadro-a-quadro",
+    "nome": "Quadro a quadro",
+    "categoria": "ilustracao",
+    "resumo": "Desenho feito à mão, com traço vivo e tremido.",
+    "direcao": "Visual: papel creme, traço preto grosso e irregular, cores de guache fora do contorno e personagens simples; aplique deslocamento por ruído (feTurbulence com feDisplacementMap) trocando a semente a cada 4 quadros. Movimento: 8 a 12 quadros por segundo, com poses marcadas, amassar e esticar; riscos coloridos explodem em volta da ação. Transições: borrão de tinta ou folha virando. Evite: linha perfeita, movimento liso e tremido tão forte que atrapalhe ler."
+  },
+  {
+    "id": "particulas",
+    "nome": "Partículas",
+    "categoria": "3d",
+    "resumo": "Milhares de pontos que viram formas e depois a sua marca.",
+    "direcao": "Visual: de 6 a 12 mil pontos brilhantes na cor principal sobre fundo escuro, em ThreeCanvas com Points. Movimento: os pontos formam esfera, anel, onda ou o objeto da fala e viajam entre as formas com atrasos diferentes e leve turbulência; a nuvem gira devagar. Calcule as posições por interpolação entre formas, com random de semente fixa. Texto limpo embaixo, fora da nuvem. Transições: a própria mudança de forma. Fecho: os pontos desenham a logo. Evite: pontos pequenos demais para o celular, explosão sem propósito e texto feito só de pontos."
+  },
+  {
+    "id": "do-rascunho-ao-final",
+    "nome": "Do rascunho ao final",
+    "categoria": "produto",
+    "resumo": "O esboço em linhas ganha cor e vira o produto pronto.",
+    "direcao": "Visual: fundo claro com o produto ou a tela do cliente desenhado em linhas azuis finas, como rascunho de projeto; depois a versão final, colorida, no mesmo lugar e tamanho. Movimento: as linhas se desenham na ordem da montagem, caixas marcam onde vai cada parte e uma varredura troca o rascunho pelo final, com pequena mola no fim. Cada fala mostra uma parte ganhando vida. Transições: a varredura continua até a cena seguinte. Evite: rascunho e final desalinhados, e pular direto para o resultado."
+  },
+  {
+    "id": "risografia",
+    "nome": "Risografia",
+    "categoria": "retro",
+    "resumo": "Impressão de duas tintas, com grão e cores fora do registro.",
+    "direcao": "Visual: papel texturizado e só duas ou três tintas (a principal do cliente, azul escuro e um tom quente), com mixBlendMode multiply para as áreas sobrepostas criarem uma nova cor; meio-tom, ondas e círculos grandes. As camadas ficam de 4 a 8 px fora do registro. Movimento: cada tinta entra separada, como passagens da impressora, e o registro oscila a cada 4 quadros. Transições: uma tinta cobre a folha. Evite: degradê liso, mais de três tintas e preto puro."
+  },
+  {
+    "id": "papel-em-camadas",
+    "nome": "Papel em camadas",
+    "categoria": "ilustracao",
+    "resumo": "Recortes com profundidade, um túnel de papel até a mensagem.",
+    "direcao": "Visual: cinco a sete folhas recortadas em curvas, do tom escuro da marca por fora ao claro por dentro, cada uma com sombra própria, como caixa de luz; a mensagem fica no fundo iluminado. Movimento: as bordas ondulam devagar, as camadas se afastam com paralaxe e a câmera entra pelo vão. Objetos da fala aparecem como recortes entre as folhas. Transições: a câmera atravessa a camada seguinte. Evite: sombras iguais em todas as folhas e textura pesada."
+  },
+  {
+    "id": "suico",
+    "nome": "Design suíço",
+    "categoria": "tipografia",
+    "resumo": "Grade rigorosa, muito branco e formas que se movem com precisão.",
+    "direcao": "Visual: fundo branco, colunas finas quase invisíveis, texto em Inter pesada alinhado à esquerda, um quadrado e um círculo chapados, numeração pequena no rodapé. Só preto, branco e a cor principal. Movimento: as formas deslizam de um ponto da grade a outro com desaceleração longa e o texto sobe por trás de uma linha invisível; tudo para exatamente na grade. Transições: o quadrado cresce e vira o fundo. Evite: centralizar texto, inclinar elementos, sombra e mais de três tamanhos de letra."
+  },
+  {
+    "id": "tunel-neon",
+    "nome": "Túnel neon",
+    "categoria": "3d",
+    "resumo": "Viagem por molduras de neon até a sua marca.",
+    "direcao": "Visual: túnel 3D escuro de molduras de neon (círculos, quadrados, hexágonos) com brilho largo nas cores da marca e um tom de contraste; texto com brilho no centro. Movimento: a câmera avança sem parar, as molduras giram alternadas e passam pelas bordas; acelere nos cortes e desacelere para ler. Transições: uma moldura passa pela lente e muda a paleta. Fecho: o neon desenha o contorno da logo, piscando duas vezes ao acender. Evite: velocidade constante, piscar rápido e repetido, e excesso de cores."
+  },
+  {
+    "id": "notificacoes",
+    "nome": "Notificações",
+    "categoria": "produto",
+    "resumo": "A história contada por avisos que chegam no celular.",
+    "direcao": "Visual: tela de bloqueio com relógio grande e fundo em degradê suave; avisos em cartões claros arredondados com a logo do cliente, título em negrito e uma linha de texto. Movimento: cada fala chega como um aviso novo, que empurra os outros para cima com mola; o relógio avança; o aviso importante cresce. Som curto de aviso em cada chegada (sfx-ding.wav). Transições: um aviso é aberto e vira a tela seguinte. Evite: mais de cinco avisos, textos longos e imitar a marca de outro aplicativo."
+  },
+  {
+    "id": "letra-de-musica",
+    "nome": "Letra de música",
+    "categoria": "tipografia",
+    "resumo": "As falas acendem palavra por palavra, como letra de música.",
+    "direcao": "Visual: texto em Inter negrito alinhado à esquerda, em várias linhas, com a linha atual acesa e as outras apagadas a 35%; fundo escuro com luzes lentas nas cores da marca e onda de áudio embaixo. Movimento: cada palavra se acende da esquerda para a direita no tempo da voz e cresce 4%; a lista rola uma linha a cada frase com desaceleração suave. Transições: as luzes mudam de cor e a lista segue. Evite: acender fora do tempo da fala, linhas que quebram mal e mais de cinco linhas na tela."
+  },
+  {
+    "id": "baloes",
+    "nome": "Balões",
+    "categoria": "3d",
+    "resumo": "Festa de balões 3D com brilho, boa para promoção e aniversário.",
+    "direcao": "Visual: balões 3D brilhantes em cores alegres mais a cor principal, sobre fundo claro em degradê; texto pesado atrás, balões na frente e nas bordas. Logo e números também podem ser infláveis, com volume arredondado e emenda. Movimento: os balões sobem com balanço lateral e velocidades diferentes; as formas infláveis enchem com mola e amassam ao encostar. Transições: uma revoada cobre a tela, ou um balão estoura em confete. Evite: cobrir a palavra principal e balão fosco."
+  },
+  {
+    "id": "bauhaus",
+    "nome": "Bauhaus",
+    "categoria": "abstrato",
+    "resumo": "Círculos, quadrados e cores primárias em composição forte.",
+    "direcao": "Visual: tela dividida em blocos geométricos (círculo, meia-lua, quadrado, triângulo, listras) em vermelho, azul, amarelo, creme e preto, com a cor do cliente em um bloco sempre presente; texto em Inter pesada dentro de um bloco. Movimento: as peças giram em passos de 90 graus, deslizam e se encaixam, com mola firme; cada fala monta uma composição nova com as mesmas peças. Transições: as peças se rearranjam sem corte. Evite: sombra, degradê, curvas orgânicas e blocos demais."
+  },
+  {
+    "id": "texto-mascara",
+    "nome": "Texto com imagem dentro",
+    "categoria": "tipografia",
+    "resumo": "Letras gigantes que funcionam como janela para cor e imagem.",
+    "direcao": "Visual: fundo escuro e palavras enormes preenchidas por fotos, telas do cliente ou por um degradê vivo, usando background-clip text ou máscara SVG. Movimento: a imagem corre dentro das letras enquanto elas quase não se mexem; a palavra entra com escala curta. Transições: a câmera entra por uma letra até a imagem cobrir a tela, e essa imagem vira a cena seguinte. Use Anton bem grande, para a imagem aparecer. Evite: letra fina, imagem escura que some no fundo e frases com mais de três palavras."
+  },
+  {
+    "id": "quadrinhos",
+    "nome": "Quadrinhos",
+    "categoria": "ilustracao",
+    "resumo": "Página de gibi com quadros, meio-tom e balões de impacto.",
+    "direcao": "Visual: página preta com quadros inclinados, cores fortes, pontos de meio-tom, linhas de velocidade e contorno grosso; texto em Anton amarelo ou branco com contorno preto e balões em estrela. Movimento: os quadros entram um por fala, com batida e leve zoom; o balão explode por cima com tremor de 4 quadros. Transições: um quadro cresce até cobrir a página, ou a página vira. Evite: personagem que pareça com herói conhecido, texto pequeno em balão e mais de quatro quadros."
+  },
+  {
+    "id": "voxel",
+    "nome": "Voxel",
+    "categoria": "3d",
+    "resumo": "Mundo de cubinhos que cresce e muda de paisagem.",
+    "direcao": "Visual: paisagem 3D de cubos pequenos (instancedMesh) com relevo, água e neve, ou a loja e o produto do cliente em cubos; cores vivas e luz de sol com sombra. Texto em Anton com sombra dura, no alto. Movimento: os cubos sobem em onda a partir do centro, o terreno muda de altura a cada fala e a câmera gira devagar. Transições: os cubos caem e outra paisagem sobe. Fecho: a logo montada em cubos. Evite: copiar a aparência de um jogo conhecido, cubos com textura suja e câmera rápida."
+  },
+  {
+    "id": "faixas-correndo",
+    "nome": "Letreiros correndo",
+    "categoria": "tipografia",
+    "resumo": "Faixas inclinadas de texto que cruzam a tela em sentidos opostos.",
+    "direcao": "Visual: faixas diagonais de ponta a ponta, em três cores da marca, com as palavras da fala em Anton separadas por um símbolo. Movimento: as faixas vizinhas correm em sentidos opostos e velocidades diferentes; nos momentos fortes tudo acelera, freia e uma faixa cresce no centro com a palavra-chave parada. Transições: as faixas se abrem como cortina. Garanta repetição suficiente para nunca aparecer a ponta. Evite: todas na mesma velocidade, frase longa na faixa e falta de um ponto de descanso."
+  },
+  {
+    "id": "grade-de-pontos",
+    "nome": "Grade de pontos",
+    "categoria": "abstrato",
+    "resumo": "Pontos que crescem e encolhem para formar ondas, textos e ícones.",
+    "direcao": "Visual: grade regular de pontos sobre fundo claro; o tamanho e a cor de cada ponto desenham ondas, ícones e a logo; a frase fica em uma faixa limpa, sem pontos. Duas cores: preto e a principal. Movimento: ondas concêntricas e diagonais passam pela grade; as formas surgem por mudança de tamanho, nunca de posição. Transições: uma onda apaga a figura e já desenha a próxima. Evite: grade fina demais no celular, texto sobre os pontos e mais de duas cores."
+  },
+  {
+    "id": "linha-unica",
+    "nome": "Linha única",
+    "categoria": "ilustracao",
+    "resumo": "Um traço contínuo que desenha a história inteira.",
+    "direcao": "Visual: fundo claro quase vazio e uma linha preta fina e contínua que desenha, sem levantar, os objetos da fala; um único toque da cor principal em cada cena. Texto leve em Inter. Movimento: anime strokeDashoffset com ritmo de mão, mais rápido na reta e mais lento na curva; a linha que sai de um desenho começa o seguinte. Transições: a câmera segue a ponta da linha. Fecho: a linha desenha a logo, que se enche de cor. Evite: muitas linhas separadas, desenho detalhado e traço que aparece pronto."
+  },
+  {
+    "id": "glitch",
+    "nome": "Glitch",
+    "categoria": "abstrato",
+    "resumo": "Falhas digitais precisas, com cores que se separam no corte.",
+    "direcao": "Visual: fundo preto e texto branco pesado, com cópias em vermelho e ciano e a cor principal nos blocos de falha. Movimento: o texto fica estável e legível por pelo menos 70% do tempo; a falha dura de 4 a 8 quadros, com fatias horizontais deslocadas, blocos e separação de cores, sempre na troca de palavra ou na batida. Transições: a falha aumenta, rasga a imagem e a cena nova aparece por baixo. Evite: falha contínua, flash branco repetido e texto ilegível."
+  },
+  {
+    "id": "conversa",
+    "nome": "Conversa",
+    "categoria": "produto",
+    "resumo": "Um bate-papo que apresenta a dúvida e a solução.",
+    "direcao": "Visual: tela de mensagens sem marca de outro aplicativo, com balões arredondados: quem compra de um lado e o cliente do outro, na cor principal; a resposta traz cartão com a foto ou a tela. Movimento: três pontinhos antes de cada resposta, balões que crescem a partir do canto com mola e a conversa subindo. O texto das mensagens é a fala reescrita em tom de conversa, sem mudar o sentido. Transições: o cartão da conversa abre em tela cheia. Evite: logotipo ou cores de mensageiro conhecido, balões longos e letra menor que 40 px."
+  },
+  {
+    "id": "adesivos",
+    "nome": "Adesivos",
+    "categoria": "ilustracao",
+    "resumo": "Figurinhas com borda branca coladas uma a uma.",
+    "direcao": "Visual: fundo chapado com pontos discretos, palavras e ícones como adesivos: contorno branco grosso, sombra curta e cores vivas; um personagem ou símbolo do cliente também vira adesivo. Movimento: cada adesivo chega grande, cola com uma batida, gira poucos graus e descasca a ponta antes de sair. Transições: uma folha de adesivos cobre a tela, ou todos descolam juntos. Evite: adesivo sem contorno, mais de seis na tela e todos com a mesma inclinação."
+  },
+  {
+    "id": "cartaz-vivo",
+    "nome": "Cartaz vivo",
+    "categoria": "tipografia",
+    "resumo": "Um cartaz impresso que ganha movimento e se desmonta.",
+    "direcao": "Visual: cartaz tipográfico na cor principal, pendurado em parede clara, com a frase em linhas empilhadas em Anton e a logo no canto. Movimento: o cartaz balança em perspectiva, as linhas mudam de largura e posição, letras saltam para fora do papel e voltam em outra composição; cada fala é um cartaz novo com a mesma grade. Transições: a câmera entra no cartaz e a cor vira o fundo. Evite: texto torto difícil de ler, mais de cinco linhas e parede chamando atenção."
+  },
+  {
+    "id": "low-poly",
+    "nome": "Low poly",
+    "categoria": "3d",
+    "resumo": "Paisagem de facetas, com luz de fim de tarde.",
+    "direcao": "Visual: cena 3D de poucas faces com sombreamento chapado (flatShading), montanhas, árvores ou objetos do cliente em facetas, céu quente e neblina leve; a cor da marca domina um elemento. Movimento: o terreno se forma em onda, um objeto rola ou voa por ele e a câmera plana devagar; a luz muda do dia para a tarde ao longo do vídeo. Transições: a câmera mergulha atrás de um morro. Fecho: a logo facetada girando. Evite: superfícies lisas, brilho forte e excesso de detalhes."
+  },
+  {
+    "id": "anos-70",
+    "nome": "Anos 70",
+    "categoria": "retro",
+    "resumo": "Faixas coloridas em curva, marrom, laranja e creme.",
+    "direcao": "Visual: fundo marrom ou creme com quatro ou cinco faixas paralelas em laranja, mostarda, creme e verde, que fazem curvas, arcos e um sol; a cor do cliente substitui uma das faixas. Letras redondas e pesadas em Inter black, bem juntas, com sombra dura. Grão de impressão por cima. Movimento: as faixas correm pela tela em sequência e levam o olhar até o texto, que sobe com mola macia. Transições: os arcos se abrem e trocam o fundo. Evite: branco puro, linhas finas e movimento seco."
+  },
+  {
+    "id": "holofote",
+    "nome": "Holofote",
+    "categoria": "produto",
+    "resumo": "Um foco de luz revela o produto no escuro.",
+    "direcao": "Visual: escuro total e um foco de luz suave que revela partes do texto e do produto; use máscara radial e luz na cor da marca na borda. Movimento: o foco procura, passa pelas palavras no tempo da fala, para no produto e se abre; a poeira da luz se mexe devagar. Transições: a luz apaga por 4 quadros e acende em outro lugar. Fecho: a luz se abre por completo sobre a logo. Evite: deixar a frase ilegível por mais de meio segundo e mover a luz sem destino."
+  },
+  {
+    "id": "codigo",
+    "nome": "Código",
+    "categoria": "tipografia",
+    "resumo": "Editor de código que digita a ideia e roda o resultado.",
+    "direcao": "Visual: janela de editor escura com cantos arredondados, numeração de linhas e JetBrains Mono colorida; o código é simples e fala do negócio do cliente em português, com a cor principal nos textos importantes. Movimento: digitação em ritmo humano, com cursor piscando, linhas que entram recuadas e câmera que acompanha em leve perspectiva; ao executar, o resultado aparece de verdade na tela. Transições: a linha executada abre a cena seguinte. Evite: código sem sentido, mais de oito linhas e letra menor que 34 px."
+  },
+  {
+    "id": "papel-dobrado",
+    "nome": "Papel dobrado",
+    "categoria": "ilustracao",
+    "resumo": "Folhas que dobram e desdobram, revelando a mensagem.",
+    "direcao": "Visual: folha grande com marcas de dobra e sombra em cada painel, texto em Anton impresso atravessando as dobras; frente clara e verso na cor principal. Movimento: os painéis abrem e fecham com rotação 3D (perspective e rotateX ou rotateY) a partir da dobra, um depois do outro, com a luz mudando conforme o ângulo. Transições: a dobra fecha a cena e abre já na próxima. Evite: painel girando fora do eixo, sombra fixa e dobrar no meio da leitura."
+  },
+  {
+    "id": "fonte-variavel",
+    "nome": "Letras elásticas",
+    "categoria": "tipografia",
+    "resumo": "Letras que engordam e afinam em onda, no ritmo da fala.",
+    "direcao": "Visual: fundo escuro liso e uma ou duas palavras em Inter, cada letra com peso próprio, de 100 a 900, usando fontVariationSettings ou fontWeight; a cor principal aparece nas letras mais grossas. Movimento: uma onda de peso percorre a palavra da esquerda para a direita e o pico cai na sílaba forte; a largura acompanha e o conjunto fica centralizado. Transições: todas as letras engordam até encostar e cobrem a tela. Evite: letras pulando de posição, onda rápida demais e misturar outros efeitos."
+  },
+  {
+    "id": "op-art",
+    "nome": "Op art",
+    "categoria": "abstrato",
+    "resumo": "Linhas em preto e branco que criam ilusão de movimento.",
+    "direcao": "Visual: linhas, anéis e ondas em preto e branco que cobrem a tela, com a frase em uma faixa chapada na cor principal. Movimento: a fase das linhas anda devagar e uma lente invisível as deforma, criando volume; o texto fica parado. Transições: o padrão gira ou aumenta e vira outro. Fecho: raios saindo de um círculo com a logo. Evite: piscar, inverter preto e branco em sequência rápida, linhas finas que vibram no celular e texto direto sobre o padrão."
+  },
+  {
+    "id": "filme-antigo",
+    "nome": "Filme antigo",
+    "categoria": "retro",
+    "resumo": "Contagem regressiva, cartela de cinema mudo e película gasta.",
+    "direcao": "Visual: tom sépia, contagem regressiva com círculo, cartelas com moldura dupla, riscos, pó e cantos escuros; texto centralizado em Anton, sem usar letra com serifa. Movimento: 12 a 16 quadros por segundo, com a imagem tremendo na janela e a luz variando pouco; as cartelas se alternam com cenas simples em silhueta. Transições: íris que fecha em círculo ou falha de película. A cor da marca pode aparecer só no fecho, como surpresa. Evite: tremor que canse e contagem longa demais."
+  },
+  {
+    "id": "memphis",
+    "nome": "Memphis",
+    "categoria": "abstrato",
+    "resumo": "Zigue-zagues, bolinhas e formas coloridas dos anos 80 e 90.",
+    "direcao": "Visual: fundo pastel com formas soltas (zigue-zague, meia-lua, cruz, anel, pontos) em rosa, turquesa, amarelo, preto e a cor da marca; o texto fica em um cartão branco torto com contorno e sombra dura. Movimento: cada forma tem um gesto próprio: gira, rabisca, pula; elas reagem quando o cartão bate na tela. Transições: as formas invadem o quadro e trocam a cor do fundo. Evite: formas em cima do texto, distribuição uniforme e sombra desfocada."
+  },
+  {
+    "id": "quadro-branco",
+    "nome": "Quadro branco",
+    "categoria": "ilustracao",
+    "resumo": "Explicação desenhada com canetão, passo a passo.",
+    "direcao": "Visual: quadro branco com reflexo leve e canetões azul, vermelho, verde e um marca-texto na cor principal; desenhos simples, setas, caixas e números de passo, com traço irregular. Movimento: tudo se desenha na ordem da fala por strokeDashoffset e o texto se revela da esquerda para a direita, como escrita; circule ou sublinhe a palavra importante no fim. Transições: o apagador passa, ou a câmera anda para outra parte do quadro. Evite: desenho que aparece pronto, muita informação junta e letra pequena."
+  },
+  {
+    "id": "globo-de-dados",
+    "nome": "Globo",
+    "categoria": "3d",
+    "resumo": "Planeta de pontos com rotas de luz entre lugares.",
+    "direcao": "Visual: globo 3D escuro feito de pontos, com continentes mais claros, brilho na borda e arcos luminosos na cor principal; poucas estrelas. Movimento: o globo gira devagar, os arcos nascem em um ponto, voam e pulsam ao chegar; a câmera se aproxima da região citada na fala. Texto em cima e embaixo, nunca sobre o globo. Transições: a câmera segue um arco. Use para entrega, atendimento, presença ou internet, e só cite lugares que o cliente informou. Evite: rotas demais e bandeiras."
+  },
+  {
+    "id": "ascii",
+    "nome": "ASCII",
+    "categoria": "retro",
+    "resumo": "Imagens feitas de letras, como em um terminal antigo.",
+    "direcao": "Visual: tela preta de terminal com grade de caracteres em JetBrains Mono na cor principal, brilho leve e linhas de varredura; formas, ondas e a logo surgem pela densidade dos caracteres (. : - = + * # @). A frase fica em uma faixa limpa, com cursor em bloco. Movimento: um campo de ondas percorre a grade e se organiza na figura da fala; o texto é digitado. Transições: os caracteres embaralham e assentam em outra imagem. Evite: grade pequena demais, frase feita de caracteres e mais de duas cores."
+  },
+  {
+    "id": "painel-aeroporto",
+    "nome": "Painel de aeroporto",
+    "categoria": "tipografia",
+    "resumo": "Plaquinhas que viram até formar a mensagem.",
+    "direcao": "Visual: painel escuro com grade de plaquinhas, cada uma com uma letra e divisão no meio, em amarelo da casa ou na cor principal; poucas linhas, letras grandes. Movimento: as plaquinhas viram passando por várias letras e param da esquerda para a direita, com atraso de 1 a 2 quadros entre elas; cada fala muda só as linhas necessárias. Som curto em cada troca. Transições: o painel inteiro vira de uma vez. Evite: mais de oito letras por linha, virada sem sombra e todas parando juntas."
+  },
+  {
+    "id": "caleidoscopio",
+    "nome": "Caleidoscópio",
+    "categoria": "abstrato",
+    "resumo": "Formas espelhadas que florescem em volta da mensagem.",
+    "direcao": "Visual: formas simples e vivas repetidas em oito ou doze fatias espelhadas, sobre fundo escuro, com um círculo limpo no centro para o texto; a cor principal domina. Movimento: as formas nascem no centro, abrem e giram devagar, e o desenho muda a cada fala ao trocar a forma de base. Use elementos ligados ao cliente entre as formas. Transições: o desenho se fecha no centro e reabre com outras cores. Evite: giro rápido, centro poluído e simetria quebrada."
+  },
+  {
+    "id": "nanquim",
+    "nome": "Nanquim",
+    "categoria": "ilustracao",
+    "resumo": "Manchas e pinceladas de tinta que revelam o texto.",
+    "direcao": "Visual: papel claro, manchas pretas de tinta com borda irregular, respingos e uma pincelada na cor principal; texto claro dentro da mancha, com falhas de impressão. Movimento: a gota cai, a tinta se espalha rápido no começo e devagar no fim, os respingos saem da batida e a pincelada cruza a tela com textura de pincel seco. Transições: a tinta toma o quadro inteiro e a próxima cena nasce no escuro. Evite: borda perfeita, muitas manchas e tinta que cobre o texto."
+  },
+  {
+    "id": "osciloscopio",
+    "nome": "Osciloscópio",
+    "categoria": "abstrato",
+    "resumo": "Um fio de luz verde que vira onda, curva e marca.",
+    "direcao": "Visual: tela escura de laboratório com grade fina e um único fio de luz na cor principal, com brilho e rastro; texto em JetBrains Mono. Movimento: o fio reage à fala como onda de voz, depois forma curvas de Lissajous e os ícones do roteiro, sempre contínuo, com a ponta mais clara. Transições: a onda se estica em uma linha reta e recomeça. Fecho: o fio contorna a logo. Evite: vários fios desconexos, brilho que borre o texto e onda aleatória sem ligação com a voz."
+  },
+  {
+    "id": "meio-tom",
+    "nome": "Meio-tom",
+    "categoria": "retro",
+    "resumo": "Pontos de jornal e cor chapada, com cara de pop art.",
+    "direcao": "Visual: cor chapada forte e figuras, fotos e letras formadas por pontos pretos de meio-tom; duas cores por cena. Monte os pontos em grade girada cerca de 15 graus, com raio conforme o tom. Movimento: os pontos crescem do nada até formar a imagem, e uma onda de tamanho passa por ela; as letras batem na tela inteiras. Transições: os pontos crescem até virar cor chapada. O nome do cliente fica sempre liso, sem pontos. Evite: ponto pequeno que vire cinza, e texto longo em meio-tom."
+  },
+  {
+    "id": "linha-do-tempo",
+    "nome": "Linha do tempo",
+    "categoria": "produto",
+    "resumo": "A câmera percorre uma linha, etapa por etapa.",
+    "direcao": "Visual: fundo claro, uma linha horizontal contínua com pontos na cor principal; cada etapa tem uma palavra grande em Anton e uma frase curta, alternando em cima e embaixo da linha. Movimento: a câmera corre de um ponto a outro com aceleração e freada; ao chegar, o ponto pulsa e o texto sobe. Use para passo a passo, história ou processo. Transições: é um caminho só, sem cortes; a linha sobe e vira a logo no fim. Evite: mostrar duas etapas ao mesmo tempo, palavra cortada quando a câmera para e datas não informadas."
+  },
+  {
+    "id": "titulo-de-cinema",
+    "nome": "Título de cinema",
+    "categoria": "tipografia",
+    "resumo": "Letras espaçadas, luz discreta e clima de trailer.",
+    "direcao": "Visual: fundo quase preto com barras de cinema em cima e embaixo, texto pequeno em Inter leve, caixa alta e letras muito espaçadas, e uma luz fraca na cor da marca atravessando a cena com poeira. Movimento: lento: as letras surgem do escuro e o espaço entre elas aumenta pouco a pouco; um reflexo passa pela palavra. Transições: escurece e clareia, com silêncio visual entre frases. Fecho: a logo surge com brilho crescente. Evite: movimento rápido, muitas cores, texto menor que 40 px e efeitos por cima da frase."
+  },
+  {
+    "id": "mosaico-dourado",
+    "nome": "Mosaico",
+    "categoria": "3d",
+    "resumo": "Pastilhas que brilham e montam a imagem, peça por peça.",
+    "direcao": "Visual: parede de pastilhas quadradas com pequenas diferenças de cor e inclinação, em dourado, terracota e verde, mais a cor principal; texto em Anton bem grande, legível por cima. Use instancedMesh. Movimento: as pastilhas viram em onda e mudam de cor, formando os desenhos da fala; uma luz passeia e faz o dourado brilhar. Transições: a onda de viradas revela a próxima parede. Fecho: a logo formada pelas pastilhas na cor da marca. Evite: pastilhas iguais, luz parada e texto feito só de pastilhas pequenas."
+  },
+  {
+    "id": "teatro-de-sombras",
+    "nome": "Teatro de sombras",
+    "categoria": "ilustracao",
+    "resumo": "Silhuetas contra uma luz quente, penduradas por fios.",
+    "direcao": "Visual: luz âmbar no centro com bordas escuras e silhuetas pretas recortadas em várias camadas (chão, árvores, casas, personagens), com pequenos recortes por onde a luz passa; a cor da marca pode tingir a luz. Movimento: os bonecos se mexem nas articulações e balançam nos fios, as camadas andam em velocidades diferentes e a luz treme como chama. Transições: a cortina fecha ou a luz diminui. Evite: detalhes dentro da silhueta, texto preto sobre área escura e movimento mecânico."
+  },
+  {
+    "id": "texto-circular",
+    "nome": "Texto em círculos",
+    "categoria": "tipografia",
+    "resumo": "Anéis de palavras que giram em volta da sua marca.",
+    "direcao": "Visual: anéis concêntricos de texto em Anton, com cores alternadas, em volta de um centro com a logo ou a palavra-chave. Use textPath ou posicione cada letra no círculo, fechando a volta sem emenda visível. Movimento: anéis vizinhos giram em sentidos opostos, abrem do centro para fora e trocam de palavra a cada fala; o centro pulsa de leve. Transições: os anéis crescem e passam pelas bordas, trocando o fundo. A frase principal também aparece reta, para ser lida. Evite: giro rápido e depender do anel para informar algo importante."
+  },
+  {
+    "id": "giz-na-lousa",
+    "nome": "Giz na lousa",
+    "categoria": "ilustracao",
+    "resumo": "Aula na lousa verde, com giz colorido e poeira.",
+    "direcao": "Visual: lousa verde escura com marcas de apagador, texto e desenhos em giz branco, amarelo, azul e na cor principal, com textura falhada (máscara de ruído) e bordas ásperas. Movimento: o traço se forma na ordem em que a mão faria, soltando um pouco de pó; contas, setas e esquemas simples explicam a fala. Transições: o apagador passa e deixa a lousa manchada. Combina com cursos, dicas e passo a passo. Evite: giz liso demais, texto grande e vazio sem desenho de apoio, e muita cor."
+  },
+  {
+    "id": "planta-tecnica",
+    "nome": "Planta técnica",
+    "categoria": "ilustracao",
+    "resumo": "Projeto em azul, com medidas e linhas que se constroem.",
+    "direcao": "Visual: fundo azul de planta ou escuro da marca, linhas brancas finas, cotas, eixos tracejados e rótulos em JetBrains Mono; o produto do cliente aparece desenhado em vista técnica e a parte importante na cor principal. Movimento: primeiro os eixos, depois o contorno e por fim as medidas; a peça se separa em partes e volta a montar. Transições: a câmera desliza para outra área da planta. Use só medidas que o cliente informou; sem elas, rotule as partes pelo nome. Evite: linhas demais, texto pequeno e números inventados."
+  },
+  {
+    "id": "azulejos-girando",
+    "nome": "Azulejos",
+    "categoria": "abstrato",
+    "resumo": "Padrão de azulejos que gira e cria desenhos novos.",
+    "direcao": "Visual: tela coberta por azulejos quadrados com arcos (padrão Truchet) em duas cores da marca e um cartão limpo no centro para o texto. Movimento: cada azulejo gira 90 graus em onda, a partir de um canto, e o padrão inteiro muda; entre as ondas tudo para, para a leitura. Transições: a onda troca também as cores. Fecho: os azulejos se abrem para a logo. Evite: todos girando ao mesmo tempo, emendas visíveis e texto direto sobre o padrão."
+  },
+  {
+    "id": "texto-eco",
+    "nome": "Texto em eco",
+    "categoria": "tipografia",
+    "resumo": "A palavra se repete em contorno e ondula pela tela.",
+    "direcao": "Visual: a mesma palavra empilhada de nove a onze vezes em Anton, cheia no centro e em contorno fino nas outras, perdendo força até as bordas; fundo escuro ou na cor principal. Movimento: as cópias seguem a do centro com atraso, criando uma onda lateral, e abrem em leque na entrada; a palavra muda do centro para fora. Transições: as cópias se juntam em uma linha e reabrem com outra cor. Evite: palavra larga demais que corte na borda, contorno grosso e mudar todas as cópias juntas."
+  }
+]
