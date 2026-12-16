@@ -53,3 +53,16 @@ test("escritaParcial lê o arquivo e o texto de um JSON incompleto", () => {
   assert.equal(escritaParcial('{"file_pa'), undefined);
   assert.deepEqual(escritaParcial('{"file_path":"C:\\\\a\\\\cena-2.tsx","content":"oi\\nx\\'), { arquivo: "C:\\a\\cena-2.tsx", texto: "oi\nx" });
 });
+
+test("imagens: só copia PNG gerado para public/imagens", () => {
+  const pasta = "C:\\oficina\\video";
+  const geradas = "C:\\Users\\x\\.codex\\generated_images";
+  const ps = (c: string) => `"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "${c}"`;
+  const copia = ps("New-Item -ItemType Directory -Force -Path 'public/imagens' | Out-Null\nCopy-Item -LiteralPath 'C:\\Users\\x\\.codex\\generated_images\\a\\b.png' -Destination 'public/imagens/pneu.png'");
+  assert.equal(comandoLivre(pasta, copia, pasta, geradas), true);
+  assert.equal(comandoLivre(pasta, copia, pasta), false); // fora da etapa de imagens
+  assert.equal(comandoLivre(pasta, ps("Copy-Item -LiteralPath 'C:\\Users\\x\\segredo.png' -Destination 'public/imagens/a.png'"), pasta, geradas), false);
+  assert.equal(comandoLivre(pasta, ps("Copy-Item -LiteralPath 'C:\\Users\\x\\.codex\\generated_images\\a.png' -Destination 'src/a.png'"), pasta, geradas), false);
+  assert.equal(comandoLivre(pasta, ps("Copy-Item -LiteralPath 'C:\\Users\\x\\.codex\\generated_images\\a.txt' -Destination 'public/imagens/a.png'"), pasta, geradas), false);
+  assert.equal(comandoLivre(pasta, ps("Remove-Item -Recurse public"), pasta, geradas), false);
+});

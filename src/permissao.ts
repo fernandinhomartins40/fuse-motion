@@ -62,7 +62,8 @@ function separar(comando: string): string[][] | undefined {
   return comandos.filter((x) => x.length);
 }
 
-export function comandoLivre(pasta: string, comando: string, cwd = pasta): boolean {
+/** imagens = pasta onde o ChatGPT grava as imagens geradas: dali ele pode copiar um PNG para public/imagens, e só isso. */
+export function comandoLivre(pasta: string, comando: string, cwd = pasta, imagens?: string): boolean {
   const raiz = resolve(pasta);
   const caminho = (p: string) => resolve(raiz, p.replace(/^\/([a-z])\//i, "$1:/"));
   const dentro = (p: string, base: string) => {
@@ -78,6 +79,15 @@ export function comandoLivre(pasta: string, comando: string, cwd = pasta): boole
     if (n === "cd" || n === "set-location") return args.length === 1 && caminho(args[0]) === raiz;
     if (n === "node")
       return args[0]?.replace(/\\/g, "/") === "../node_modules/typescript/bin/tsc" && args.some((a) => a.toLowerCase() === "--noemit") && args.slice(1).every((a) => TSC.has(a.toLowerCase()));
+    if (imagens && n === "out-null") return args.length === 0;
+    if (imagens && (n === "new-item" || n === "mkdir" || n === "md")) {
+      const alvo = args.filter((a) => !/^-(itemtype|force|path)$/i.test(a) && !/^directory$/i.test(a));
+      return alvo.length === 1 && dentro(alvo[0], resolve(raiz, "public", "imagens"));
+    }
+    if (imagens && (n === "copy-item" || n === "cp" || n === "copy")) {
+      const [de, para, ...resto] = args.filter((a) => !/^-(literalpath|path|destination|force)$/i.test(a));
+      return !resto.length && /\.png$/i.test(de ?? "") && /\.png$/i.test(para ?? "") && dentro(de, resolve(imagens)) && dentro(para, resolve(raiz, "public", "imagens"));
+    }
     if (!LEITURA.has(n)) return false;
     if ((n === "rg" || n === "grep") && args.some((a) => /^(-f|--file|--pre|--hostname-bin)/.test(a) && a !== "--files")) return false;
     // O texto procurado não é caminho: o primeiro argumento solto do rg e do grep, ou o que vem depois de -Pattern.

@@ -69,7 +69,7 @@ export interface Projeto {
   marca: Marca;
   roteiro: { falas: string[]; pronuncia: Record<string, string>; pedido: string };
   voz: { provedor: "elevenlabs" | "openai" | "nenhuma"; vozId: string };
-  equipe: { roteiro?: string; autor: string; revisor?: string }; // ids de contas.ts
+  equipe: { roteiro?: string; autor: string; revisor?: string; imagens?: string }; // ids de contas.ts; imagens só ChatGPT
   sessoes?: Record<string, string>; // conta -> conversa, para o ajuste continuar de onde parou
   video?: string; // último MP4 pronto
 }

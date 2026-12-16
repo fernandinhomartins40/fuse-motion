@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, AudioLines, GripVertical, Pause, Pencil, Play, Plus, Repeat, Sparkles, Trash2, User } from "lucide-react";
 import { api, arquivoPublico, mmss, type Estado, type Evento, type Projeto } from "./api";
-import { PAPEIS } from "./Contas";
+import { PAPEIS, servePara } from "./Contas";
 import { IconeIa } from "./IconeIa";
 import { Onda } from "./Onda";
 
@@ -201,7 +201,7 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
                   <IconeIa provedor={conta?.provedor} />
                   <select value={projeto.equipe[papel] ?? ""} onChange={(e) => mudar({ equipe: { ...projeto.equipe, [papel]: e.target.value || undefined } })}>
                     {vazio ? <option value="">{vazio}</option> : !conta && <option value="">Escolha uma conta</option>}
-                    {logadas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                    {logadas.filter((c) => servePara(papel, c)).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                   </select>
                 </label>
               );

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronDown, ChevronUp, Code, FolderOpen, LoaderCircle, Radio, Square, Video, X } from "lucide-react";
 import { api, type Agente, type Estado, type Evento, type Projeto } from "./api";
+import { Agentes, type ProvedorIa } from "./Agentes";
 import { IconeIa } from "./IconeIa";
+import { emPalavras } from "./leitura";
 import { LinhaDoTempo } from "./LinhaDoTempo";
 import { Previa, usePrevia } from "./Previa";
 
@@ -11,12 +13,12 @@ type Item = Extract<Evento, { tipo: "mensagem" | "etapa" | "log" }>;
 // "ia" acompanha o que a IA está fazendo; número = o dono escolheu ver esta cena.
 type Vista = "ia" | "video" | number;
 
-const NOME: Record<Agente, string> = { roteiro: "Roteiro", voz: "Narração", autor: "Animação", revisor: "Revisão", render: "Vídeo final" };
+const NOME: Record<Agente, string> = { roteiro: "Roteiro", voz: "Narração", autor: "Animação", imagens: "Imagens", revisor: "Revisão", render: "Vídeo final" };
 // Quanto cada etapa pesa no percentual.
 const PESO = { voz: 10, autor: 60, revisor: 15, render: 15 } as const;
 const CONTINUAR = "Continue de onde parou: termine as cenas que ainda estão em rascunho.";
-/** A IA escreve em Markdown: tira só as marcas, o resto fica como texto. */
-const limpo = (t: string) => t.replace(/\*\*|`/g, "").trim();
+/** A IA escreve em Markdown e às vezes cita arquivos: vira texto corrido, sem caminhos. */
+const limpo = (t: string) => t.replace(/`?(?:src\/|public\/)?[\w./-]*?([\w-]+\.(?:tsx?|json|png|jpe?g|webp|svg|wav|mp3))`?/g, (_, a: string) => emPalavras(a)).replace(/\*\*|`|^#+\s*/gm, "").trim();
 
 /** Passo 4: a prévia do que a IA está criando e a conversa com ela. A linha do tempo abre por um botão. */
 export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: Estado; projeto: Projeto; recarregar: () => void; abrirContas: () => void }) {
@@ -34,6 +36,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const [falha, setFalha] = useState("");
   const [vista, setVista] = useState<Vista>("ia");
   const [linha, setLinha] = useState(false);
+  const [salvo, setSalvo] = useState(0);
   const [detalhes, setDetalhes] = useState(false);
   const [texto, setTexto] = useState("");
   const [cenaDoPedido, setCenaDoPedido] = useState<number>();
@@ -56,7 +59,8 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
       if (e.tipo === "mensagem") setParcial("");
       else if (e.tipo === "parcial") setParcial(e.texto);
       else if (e.tipo === "codigo") setCodigo(e);
-      else if (e.tipo === "cena") setCenas((l) => l.map((c, i) => (i + 1 === e.n ? { pronta: e.pronta, ativa: e.ativa } : e.ativa ? { ...c, ativa: false } : c)));
+      else if (e.tipo === "cena" && aoVivo && e.pronta) setSalvo((n) => n + 1);
+      if (e.tipo === "cena") setCenas((l) => l.map((c, i) => (i + 1 === e.n ? { pronta: e.pronta, ativa: e.ativa } : e.ativa ? { ...c, ativa: false } : c)));
       else if (e.tipo === "permissao") setPedidos((p) => [...p, e]);
       else if (e.tipo === "permissaoRespondida") setPedidos((p) => p.filter((x) => x.id !== e.id));
       else if (e.tipo === "render") setRender({ quadro: e.quadro, total: e.total });
@@ -126,7 +130,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const esperando = vista === "ia" && criando && !daIa && cenas.length > 0 && !prontas;
   const semVersao = cena !== undefined && !cenas[cena - 1]?.pronta;
   const frente = esperando || semVersao ? (
-    <Criando projeto={projeto} cena={cena} codigo={semVersao && cena === daIa ? codigo?.texto : undefined}
+    <Criando projeto={projeto} cena={cena}
       titulo={cena ? (cena === daIa ? `Criando a cena ${cena}` : `Cena ${cena} na fila`) : trabalhando === "voz" ? etapas.voz?.frase ?? "" : "Preparando as cenas…"} />
   ) : undefined;
   const inteiro = !cena && !frente;
@@ -153,8 +157,13 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
     else if (info?.cenas[n - 1]) ir(info.cenas[n - 1].inicio);
   };
 
+  const contaDe = (a: Agente | "dono") => (a === "roteiro" || a === "autor" || a === "revisor" || a === "imagens" ? estado.contas.find((c) => c.id === (projeto.equipe[a] ?? projeto.equipe.autor)) : undefined);
+  const quemCria = trabalhando === "autor" || trabalhando === "revisor" || trabalhando === "imagens" ? contaDe(trabalhando) : undefined;
+  const cursores = ocupado && quemCria && vista === "ia" && (
+    <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação"} codigo={codigo?.texto} salvo={salvo} cores={projeto.marca.cores} />
+  );
+
   const ultimaEtapa = itens.findLastIndex((i) => i.tipo === "etapa" && i.status === "trabalhando");
-  const contaDe = (a: Agente | "dono") => (a === "roteiro" || a === "autor" || a === "revisor" ? estado.contas.find((c) => c.id === (projeto.equipe[a] ?? projeto.equipe.autor)) : undefined);
 
   return (
     <main className="estudio">
@@ -188,7 +197,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
             ))}
           </nav>
           <div className="centro-previa">
-            <Previa estado={estado} projeto={projeto} ponte={ponte} cena={cena} frente={frente}
+            <Previa estado={estado} projeto={projeto} ponte={ponte} cena={cena} frente={frente} sobre={cursores}
               acoes={inteiro && <button className="link" aria-expanded={linha} onClick={() => setLinha(!linha)}>Linha do tempo {linha ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>} />
           </div>
         </div>
@@ -224,9 +233,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           })}
           {ocupado && parcial && <div className="balao">{limpo(parcial)}</div>}
           {ocupado && trabalhando === "render" && render && <p className="sub">Quadro {render.quadro} de {render.total}</p>}
-          {ocupado && codigo && (
-            <div className="escrevendo"><small><LoaderCircle size={13} className="girando" /> Escrevendo {codigo.arquivo}</small><pre>{codigo.texto.split("\n").slice(-7).join("\n")}</pre></div>
-          )}
+          {ocupado && codigo && <p className="passo"><LoaderCircle size={15} className="girando" /><span>Montando {emPalavras(codigo.arquivo)}…</span></p>}
           {ocupado && !codigo && trabalhando !== "render" && <Agora key={itens.length} item={itens.at(-1)} />}
           {!ocupado && falha && (
             <div className="parou" role="alert">
@@ -270,18 +277,17 @@ function Agora({ item }: { item?: Item }) {
     const t = setInterval(() => setSeg((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, []);
-  const texto = item?.tipo !== "log" ? "Pensando na próxima cena" : /write|edit|patch/i.test(item.texto.split(" · ")[0]) ? `Salvou ${item.arquivo}, seguindo` : /typescript\/bin\/tsc/.test(item.texto) ? "Conferindo o código" : item.arquivo ? `Lendo ${item.arquivo}` : "Lendo o projeto";
+  const texto = item?.tipo !== "log" ? "Pensando no próximo passo" : /write|edit|patch/i.test(item.texto.split(" · ")[0]) ? `Atualizou ${emPalavras(item.arquivo ?? "")}, seguindo` : /tsc/.test(item.texto) ? "Conferindo se está tudo certo" : item.arquivo ? `Olhando ${emPalavras(item.arquivo)}` : "Estudando o projeto";
   return <p className="passo"><LoaderCircle size={15} className="girando" /><span>{texto}… {seg > 4 && `${seg} s`}</span></p>;
 }
 
-/** Enquanto a cena não tem a primeira versão: a fala dela e o código sendo escrito, nas cores da marca. */
-function Criando({ projeto, cena, titulo, codigo }: { projeto: Projeto; cena?: number; titulo: string; codigo?: string }) {
+/** Enquanto a cena não tem a primeira versão: a fala dela nas cores da marca; os cursores da IA trabalham por cima. */
+function Criando({ projeto, cena, titulo }: { projeto: Projeto; cena?: number; titulo: string }) {
   const { cores } = projeto.marca;
   return (
     <div className="criando" style={{ background: `radial-gradient(circle at 50% 30%, ${cores.escura}, ${cores.fundo} 75%)` }}>
       <span className="titulo-criando"><LoaderCircle size={16} className="girando" aria-hidden="true" /> {titulo}</span>
       {cena && <p>{projeto.roteiro.falas[cena - 1]}</p>}
-      {codigo && <pre aria-hidden="true">{codigo}</pre>}
     </div>
   );
 }

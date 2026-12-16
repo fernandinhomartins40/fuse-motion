@@ -1,4 +1,4 @@
-// Contas de IA do Fusemotion: cada uma é uma pasta com o login próprio (CLAUDE_CONFIG_DIR ou CODEX_HOME).
+// Contas de IA do Fusemotion: cada uma é uma pasta com o login próprio (CLAUDE_CONFIG_DIR, CODEX_HOME ou --gemini-dir).
 // A lista fica em <DADOS>/contas.json, só com nome, pasta, e-mail e plano: nunca credencial.
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -10,6 +10,7 @@ import { createInterface } from "node:readline";
 import { DADOS, expandirCaminho, gravarJson, lerJson, type Projeto } from "./config.js";
 import type { Motor, Provedor } from "./motores/contrato.js";
 import { motorClaude } from "./motores/claude.js";
+import { acharAgy, motorAntigravity } from "./motores/antigravity.js";
 import { ambienteCodex, ARGS_CONTA, executavelCodex, motorCodex } from "./motores/codex.js";
 
 interface Cadastro {
@@ -29,9 +30,11 @@ const ARQUIVO = join(DADOS, "contas.json");
 const PASTA_CONTAS = join(DADOS, "contas");
 const ler = (): { contas: Cadastro[]; equipe: Equipe } => (existsSync(ARQUIVO) ? lerJson(ARQUIVO) : { contas: [], equipe: { autor: "" } });
 
-export const motorDe = (c: { provedor: Provedor }): Motor => (c.provedor === "codex" ? motorCodex : motorClaude);
+export const motorDe = (c: { provedor: Provedor }): Motor => (c.provedor === "codex" ? motorCodex : c.provedor === "antigravity" ? motorAntigravity : motorClaude);
+// O Antigravity guarda o login no cofre do Windows: o Fusemotion marca a pasta quando o login termina bem.
+const MARCA_AGY = "fusemotion-login";
 const comLogin = (c: Cadastro): Conta => {
-  const arquivo = motorDe(c).arquivoLogin(c);
+  const arquivo = c.provedor === "antigravity" ? join(c.pasta, MARCA_AGY) : motorDe(c).arquivoLogin(c);
   return { ...c, logado: !!arquivo && existsSync(arquivo) }; // só a existência do arquivo, nunca o conteúdo
 };
 
@@ -43,7 +46,7 @@ export function equipeDe(p: Projeto): Equipe {
   const { contas, equipe } = ler();
   const ok = (id?: string) => contas.some((c) => c.id === id);
   const papel = (id?: string, padrao?: string) => (id && !ok(id) ? padrao : id);
-  return { roteiro: papel(p.equipe.roteiro, equipe.roteiro), autor: ok(p.equipe.autor) ? p.equipe.autor : equipe.autor, revisor: papel(p.equipe.revisor, equipe.revisor) };
+  return { roteiro: papel(p.equipe.roteiro, equipe.roteiro), autor: ok(p.equipe.autor) ? p.equipe.autor : equipe.autor, revisor: papel(p.equipe.revisor, equipe.revisor), imagens: papel(p.equipe.imagens, equipe.imagens) };
 }
 
 export function salvarEquipe(e: Equipe): void {
@@ -105,7 +108,7 @@ export function removerConta(id: string): void {
   if (!c) return;
   if (dentroDe(PASTA_CONTAS, c.pasta)) rmSync(c.pasta, { recursive: true, force: true, maxRetries: 3 });
   const fora = (x?: string) => (x === id ? undefined : x);
-  gravarJson(ARQUIVO, { contas: d.contas.filter((x) => x !== c), equipe: { roteiro: fora(d.equipe.roteiro), autor: fora(d.equipe.autor) ?? "", revisor: fora(d.equipe.revisor) } });
+  gravarJson(ARQUIVO, { contas: d.contas.filter((x) => x !== c), equipe: { roteiro: fora(d.equipe.roteiro), autor: fora(d.equipe.autor) ?? "", revisor: fora(d.equipe.revisor), imagens: fora(d.equipe.imagens) } });
 }
 
 // ---------- Login: um de cada vez, sem janela de terminal ----------
@@ -129,6 +132,8 @@ function abrirNavegador(url: string): void {
   else execFile("rundll32", ["url.dll,FileProtocolHandler", url], { windowsHide: true }, () => {});
 }
 
+const NOMES: Record<Provedor, string> = { claude: "Claude", codex: "ChatGPT", antigravity: "Antigravity" };
+
 /** id = entrar de novo numa conta da lista; sem ele, cria uma conta nova, que só entra na lista com o login feito. */
 export function iniciarLogin(provedor: Provedor, id?: string): boolean {
   cancelarLogin();
@@ -136,7 +141,7 @@ export function iniciarLogin(provedor: Provedor, id?: string): boolean {
   if (id && !existente) return false;
   const novoId = `${provedor}-${randomBytes(4).toString("hex")}`;
   const quantas = ler().contas.filter((c) => c.provedor === provedor).length;
-  const conta: Cadastro = existente ?? { id: novoId, nome: `${provedor === "codex" ? "ChatGPT" : "Claude"}${quantas ? ` ${quantas + 1}` : ""}`, pasta: join(PASTA_CONTAS, novoId), provedor };
+  const conta: Cadastro = existente ?? { id: novoId, nome: `${NOMES[provedor]}${quantas ? ` ${quantas + 1}` : ""}`, pasta: join(PASTA_CONTAS, novoId), provedor };
   mkdirSync(conta.pasta, { recursive: true });
   const atual: Login = (login = { contaId: conta.id, provedor: conta.provedor, status: "abrindo" });
 
@@ -159,7 +164,7 @@ export function iniciarLogin(provedor: Provedor, id?: string): boolean {
   };
   const prazo = setTimeout(() => void fim("O login demorou demais. Tente de novo."), PRAZO_LOGIN);
   const aoLink = (url: string, pedeCodigo = false) => Object.assign(atual, { status: "esperando", url, pedeCodigo });
-  const proc = conta.provedor === "codex" ? loginCodex(conta, aoLink, (e) => void fim(e)) : loginClaude(conta, aoLink, (e) => void fim(e));
+  const proc = conta.provedor === "codex" ? loginCodex(conta, aoLink, (e) => void fim(e)) : conta.provedor === "antigravity" ? loginAntigravity(conta, (e) => void fim(e)) : loginClaude(conta, aoLink, (e) => void fim(e));
   sessao = { matar: () => void fim("Login cancelado."), codigo: proc.codigo };
   return true;
 }
@@ -219,3 +224,48 @@ function loginCodex(conta: Cadastro, aoLink: (url: string) => void, fim: (erro?:
   enviar({ id: 1, method: "initialize", params: { clientInfo: { name: "fusemotion", title: "Fusemotion", version: "1.0.0" }, capabilities: null } });
   return { matar: () => p.kill() };
 }
+
+// ---------- Antigravity: programa à parte, instalado pelo instalador oficial do Google ----------
+
+export const temAntigravity = () => existsSync(acharAgy());
+const aspas = (t: string) => `'${t.replace(/['‘’‚‛]/g, "$&$&")}'`;
+const codificar = (script: string) => Buffer.from(script, "utf16le").toString("base64");
+
+/** Janela visível do PowerShell (o programa pede o código no terminal); o PowerShell oculto espera ela fechar. */
+function janela(titulo: string, linhas: string[], env: NodeJS.ProcessEnv, fim: (codigo: number | null) => void) {
+  const script = [`$Host.UI.RawUI.WindowTitle = ${aspas(titulo)}`, ...linhas].join("\n");
+  const abrir = `$p = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile','-EncodedCommand','${codificar(script)}'; $p.WaitForExit(); exit $p.ExitCode`;
+  const p = spawn("powershell.exe", [`-NoProfile -NonInteractive -EncodedCommand ${codificar(abrir)}`], { env, windowsVerbatimArguments: true, windowsHide: true, stdio: "ignore" });
+  p.on("error", () => fim(null));
+  p.on("exit", fim);
+  return () => p.pid && execFile("taskkill", ["/pid", String(p.pid), "/t", "/f"], () => {});
+}
+
+function loginAntigravity(conta: Cadastro, fim: (erro?: string) => void): Processo {
+  if (!temAntigravity()) {
+    setTimeout(() => fim("Instale o Antigravity primeiro."));
+    return { matar: () => {} };
+  }
+  const c = motorAntigravity.comandoLogin(conta);
+  const marca = join(conta.pasta, MARCA_AGY);
+  const matar = janela("Fusemotion: entrar no Antigravity", [
+    `Write-Host 'Fusemotion: entre com a sua conta Google. Se o navegador mostrar um código, cole aqui.' -ForegroundColor Cyan`,
+    ["&", aspas(c.exe), ...c.args.map(aspas)].join(" "),
+    `if ($LASTEXITCODE -eq 0) { New-Item -ItemType File -Force ${aspas(marca)} | Out-Null; Write-Host 'Pronto. Esta janela fecha sozinha.' -ForegroundColor Green; Start-Sleep 3; exit 0 }`,
+    `Write-Host 'O login não terminou. Feche esta janela e tente de novo pelo Fusemotion.' -ForegroundColor Red; Start-Sleep 8; exit 1`,
+  ], c.env, () => fim(existsSync(marca) ? undefined : "O login do Antigravity não terminou. Tente de novo."));
+  return { matar };
+}
+
+let instalando: Promise<boolean> | undefined;
+/** Roda o instalador oficial numa janela visível, a pedido do dono. */
+export function instalarAntigravity(): Promise<boolean> {
+  instalando ??= new Promise<boolean>((ok) => {
+    janela("Fusemotion: instalando o Antigravity", [
+      `Write-Host 'Instalando o Antigravity, do Google. Esta janela fecha sozinha.' -ForegroundColor Cyan`,
+      `irm https://antigravity.google/cli/install.ps1 | iex`,
+    ], process.env, () => ok(temAntigravity()));
+  }).finally(() => (instalando = undefined));
+  return instalando;
+}
+export const instalandoAntigravity = () => !!instalando;

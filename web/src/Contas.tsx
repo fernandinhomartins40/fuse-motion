@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Check, CircleCheck, FileText, LoaderCircle, LogIn, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, Download, FileText, Image, LoaderCircle, LogIn, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { api, type Conta, type Equipe, type Estado, type Licenca } from "./api";
 import { IconeIa } from "./IconeIa";
 
 interface Login { contaId: string; provedor: Conta["provedor"]; status: "abrindo" | "esperando" | "conferindo" | "feito" | "erro"; url?: string; pedeCodigo?: boolean; erro?: string }
-interface Dados { contas: Conta[]; achadas: Conta[]; equipe: Equipe; login?: Login }
+interface Dados { contas: Conta[]; achadas: Conta[]; equipe: Equipe; login?: Login; antigravity: "pronto" | "instalando" | "falta" }
 
 const IAS = [
   { provedor: "claude", nome: "Claude", assinatura: "Assinatura Pro ou Max" },
-  { provedor: "codex", nome: "ChatGPT", assinatura: "Assinatura Plus, Pro ou Business" },
+  { provedor: "codex", nome: "ChatGPT", assinatura: "Assinatura Plus, Pro ou Business. Também gera as imagens" },
+  { provedor: "antigravity", nome: "Antigravity", assinatura: "Conta Google, do plano grátis ao AI Ultra" },
 ] as const;
+const NOME_IA = { claude: "Claude", codex: "ChatGPT", antigravity: "Antigravity" } as const;
 export const PAPEIS = [
   ["roteiro", "Roteiro", FileText, "Mesma da animação"],
   ["autor", "Animação", Play, undefined],
   ["revisor", "Revisão", CircleCheck, "Sem revisão"],
+  ["imagens", "Imagens", Image, "Sem imagens geradas"],
 ] as const;
+/** Imagens só o ChatGPT gera (PNG sem fundo); os outros papéis aceitam qualquer IA. */
+export const servePara = (papel: string, c: Conta) => papel !== "imagens" || c.provedor === "codex";
 
 /** Tela cheia de configuração: contas de IA com login, equipe dos vídeos novos, chaves de voz e licença. */
 export function Contas({ estado, licenca, sair, fechar, recarregar }: { estado: Estado; licenca: Licenca; sair: () => void; fechar: () => void; recarregar: () => void }) {
@@ -34,10 +39,10 @@ export function Contas({ estado, licenca, sair, fechar, recarregar }: { estado: 
   const login = d?.login;
   const entrando = !!login && login.status !== "feito" && login.status !== "erro";
   useEffect(() => {
-    if (!entrando) return;
+    if (!entrando && d?.antigravity !== "instalando") return;
     const t = setInterval(carregar, 1200);
     return () => clearInterval(t);
-  }, [entrando, carregar]);
+  }, [entrando, d?.antigravity, carregar]);
 
   const agir = async (caminho: string, metodo: string, corpo?: unknown) => {
     try {
@@ -67,7 +72,7 @@ export function Contas({ estado, licenca, sair, fechar, recarregar }: { estado: 
         <><p className="erro">{login.erro}</p><button className="contorno" onClick={() => entrar(login.provedor, d?.contas.some((c) => c.id === login.contaId) ? login.contaId : undefined)}>Tentar de novo</button></>
       ) : (
         <>
-          <p><LoaderCircle size={18} className="girando" aria-hidden="true" /> {login.status === "conferindo" ? "Conferindo a conta…" : login.status === "abrindo" ? "Abrindo o navegador…" : `Termine o login do ${login.provedor === "codex" ? "ChatGPT" : "Claude"} no navegador. Esta tela atualiza sozinha.`}</p>
+          <p><LoaderCircle size={18} className="girando" aria-hidden="true" /> {login.status === "conferindo" ? "Conferindo a conta…" : login.status === "abrindo" ? "Abrindo o navegador…" : login.provedor === "antigravity" ? "Termine o login na janela do Antigravity e no navegador. Esta tela atualiza sozinha." : `Termine o login do ${NOME_IA[login.provedor]} no navegador. Esta tela atualiza sozinha.`}</p>
           {login.url && <a href={login.url} target="_blank" rel="noreferrer">O navegador não abriu? Abrir o login</a>}
           {login.pedeCodigo && (
             <form onSubmit={(e) => { e.preventDefault(); void agir("/contas/codigo", "POST", { codigo }); }}>
@@ -104,7 +109,11 @@ export function Contas({ estado, licenca, sair, fechar, recarregar }: { estado: 
                   <div className="ia-cab">
                     <IconeIa provedor={ia.provedor} tamanho={30} />
                     <span><b>{ia.nome}</b><small>{ia.assinatura}</small></span>
-                    <button className={minhas.length ? "contorno" : "lima pequeno"} disabled={entrando} onClick={() => entrar(ia.provedor)}>{minhas.length ? <><Plus size={16} /> Outra conta</> : <><LogIn size={17} /> Entrar</>}</button>
+                    {ia.provedor === "antigravity" && d?.antigravity !== "pronto" ? (
+                      <button className="contorno" disabled={d?.antigravity === "instalando"} onClick={() => agir("/contas/instalar-antigravity", "POST")}>{d?.antigravity === "instalando" ? <><LoaderCircle size={16} className="girando" /> Instalando…</> : <><Download size={16} /> Instalar</>}</button>
+                    ) : (
+                      <button className={minhas.length ? "contorno" : "lima pequeno"} disabled={entrando} onClick={() => entrar(ia.provedor)}>{minhas.length ? <><Plus size={16} /> Outra conta</> : <><LogIn size={17} /> Entrar</>}</button>
+                    )}
                   </div>
                   {minhas.map((c) => (
                     <div key={c.id} className="ia-conta">
@@ -153,7 +162,7 @@ export function Contas({ estado, licenca, sair, fechar, recarregar }: { estado: 
                         <IconeIa provedor={conta(equipe[papel])?.provedor} tamanho={18} />
                         <select value={conta(equipe[papel]) ? equipe[papel] : ""} onChange={(e) => agir("/equipe", "PUT", { ...equipe, [papel]: e.target.value || undefined })}>
                           <option value="" disabled={!vazio}>{vazio ?? "Escolha uma conta"}</option>
-                          {logadas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                          {logadas.filter((c) => servePara(papel, c)).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                         </select>
                       </label>
                     ))}

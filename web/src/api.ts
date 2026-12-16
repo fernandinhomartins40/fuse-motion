@@ -1,8 +1,8 @@
 // Tipos e chamadas ao servidor local (src/servidor.ts).
 export interface Estilo { id: string; nome: string; categoria: string; resumo: string; direcao: string }
-export interface Conta { id: string; nome: string; provedor: "claude" | "codex"; logado: boolean; email?: string; plano?: string }
-/** Ids das contas; sem roteiro = a mesma da animação, sem revisor = sem revisão. */
-export interface Equipe { roteiro?: string; autor: string; revisor?: string }
+export interface Conta { id: string; nome: string; provedor: "claude" | "codex" | "antigravity"; logado: boolean; email?: string; plano?: string }
+/** Ids das contas; sem roteiro = a mesma da animação, sem revisor = sem revisão, sem imagens = nenhuma imagem gerada. */
+export interface Equipe { roteiro?: string; autor: string; revisor?: string; imagens?: string }
 /** Licença anual (src/licenca.ts). */
 export interface Licenca { exigida: boolean; ativa: boolean; email?: string; licencaAte?: string; validoAte?: string; erro?: string }
 
@@ -34,7 +34,7 @@ export interface Projeto {
   segundos: number[];
   trabalhando: boolean;
 }
-export type Agente = "roteiro" | "voz" | "autor" | "revisor" | "render";
+export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "revisor" | "render";
 export type Evento =
   | { tipo: "etapa"; agente: Agente; status: "trabalhando" | "feito" | "erro"; frase: string }
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }

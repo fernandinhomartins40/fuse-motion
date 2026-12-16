@@ -40,9 +40,9 @@ export const mmssQ = (q: number, fps: number) => `${doisDigitos(q / fps / 60)}:$
 
 /**
  * O vídeo 9:16 rodando no Vite da oficina. Recarrega sozinho a cada arquivo que a IA salva.
- * cena = só a cena N; frente = o que aparece no lugar do vídeo; acoes = botões extras na linha dos controles.
+ * cena = só a cena N; frente = o que aparece no lugar do vídeo; sobre = o que fica por cima (cursores da IA); acoes = botões extras na linha dos controles.
  */
-export function Previa({ estado, projeto, ponte, cena, frente, acoes }: { estado: Estado; projeto: Projeto; ponte: Ponte; cena?: number; frente?: ReactNode; acoes?: ReactNode }) {
+export function Previa({ estado, projeto, ponte, cena, frente, sobre, acoes }: { estado: Estado; projeto: Projeto; ponte: Ponte; cena?: number; frente?: ReactNode; sobre?: ReactNode; acoes?: ReactNode }) {
   const { info, quadro, tocando, ir, tocar } = ponte;
   const fps = info?.fps ?? 30;
   const total = info?.total ?? 0;
@@ -55,6 +55,7 @@ export function Previa({ estado, projeto, ponte, cena, frente, acoes }: { estado
           ) : (
             <div className="vazio">{estado.oficina === "erro" ? "O motor de vídeo não instalou." : "Instalando o motor de vídeo. Na primeira vez leva alguns minutos."}</div>
           ))}
+          {sobre}
         </div>
       </div>
       <div className="controles">

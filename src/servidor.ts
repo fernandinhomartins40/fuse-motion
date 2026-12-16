@@ -6,7 +6,7 @@ import express from "express";
 import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves.js";
 import { cenasDoProjeto } from "./cenas.js";
 import { criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
-import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, usarAchada } from "./contas.js";
+import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, instalandoAntigravity, instalarAntigravity, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, temAntigravity, usarAchada } from "./contas.js";
 import { atualizarEstilos, estilos, FONTES } from "./estilos.js";
 import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
 import { entrar, estadoLicenca, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
@@ -100,11 +100,11 @@ app.use("/api", (_req, res, next) => {
 
 app.get("/api/contas", (_req, res) => {
   const publica = ({ pasta: _, ...c }: ReturnType<typeof listarContas>[number]) => c;
-  res.json({ contas: listarContas().map(publica), achadas: contasAchadas().map(publica), equipe: equipePadrao(), login: loginAtual() });
+  res.json({ contas: listarContas().map(publica), achadas: contasAchadas().map(publica), equipe: equipePadrao(), login: loginAtual(), antigravity: temAntigravity() ? "pronto" : instalandoAntigravity() ? "instalando" : "falta" });
 });
 // id = entrar de novo numa conta; provedor = conta nova.
 app.post("/api/contas/entrar", (req, res) => {
-  const provedor = req.body?.provedor === "codex" ? "codex" : "claude";
+  const provedor = req.body?.provedor === "codex" || req.body?.provedor === "antigravity" ? req.body.provedor : "claude";
   const ok = iniciarLogin(provedor, req.body?.id ? String(req.body.id) : undefined);
   res.status(ok ? 200 : 404).json(ok ? { login: loginAtual() } : { erro: "Conta não encontrada." });
 });
@@ -112,6 +112,10 @@ app.post("/api/contas/codigo", (req, res) => {
   const codigo = String(req.body?.codigo ?? "").trim();
   if (!/^[\w#~.-]{6,2000}$/.test(codigo)) return void res.status(400).json({ erro: "Cole o código inteiro que o navegador mostrou." });
   enviarCodigo(codigo);
+  res.json({ ok: true });
+});
+app.post("/api/contas/instalar-antigravity", (_req, res) => {
+  void instalarAntigravity();
   res.json({ ok: true });
 });
 app.post("/api/contas/cancelar", (_req, res) => {
@@ -185,7 +189,7 @@ app.get("/api/projetos/:id", (req, res) => {
 
 const lerEquipe = (e: Record<string, unknown>) => {
   const opcional = (v: unknown) => (v ? String(v) : undefined);
-  return { roteiro: opcional(e.roteiro), autor: String(e.autor ?? ""), revisor: opcional(e.revisor) };
+  return { roteiro: opcional(e.roteiro), autor: String(e.autor ?? ""), revisor: opcional(e.revisor), imagens: opcional(e.imagens) };
 };
 
 const cor = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
