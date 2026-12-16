@@ -14,7 +14,6 @@ services:
     ports: ["127.0.0.1:8390:8787"]
     environment:
       LICENCA_CHAVE_PRIVADA: ${LICENCA_CHAVE_PRIVADA:?}
-      PAINEL_SENHA: ${PAINEL_SENHA:?}
     volumes: ["dados:/dados"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/api/saude"]

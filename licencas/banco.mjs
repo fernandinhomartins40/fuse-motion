@@ -1,5 +1,5 @@
 // Contas e licenças anuais em SQLite (node:sqlite, sem dependência). Senhas com scrypt e sal por conta.
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -25,6 +25,7 @@ export function abrirBanco(arquivo) {
       licenca_ate TEXT NOT NULL,
       nome TEXT NOT NULL DEFAULT '',
       bloqueada INTEGER NOT NULL DEFAULT 0,
+      admin INTEGER NOT NULL DEFAULT 0,
       criada TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS pcs (
@@ -49,6 +50,8 @@ export function abrirBanco(arquivo) {
     );
     CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
   `);
+  // Banco criado antes do super admin.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('contas') WHERE name = 'admin'").get()) db.exec("ALTER TABLE contas ADD COLUMN admin INTEGER NOT NULL DEFAULT 0");
   return db;
 }
 
@@ -101,7 +104,33 @@ export function trocarSenha(db, email, senha) {
 
 /** Bloqueado, o app perde o acesso na próxima conferência (até 6 horas com internet, 14 dias sem). */
 export function bloquear(db, email, sim) {
+  if (sim && db.prepare("SELECT 1 FROM contas WHERE email = ? AND admin = 1").get(normalizarEmail(email))) throw new Aviso("O super admin não pode ser bloqueado.");
   if (!db.prepare("UPDATE contas SET bloqueada = ? WHERE email = ?").run(sim ? 1 : 0, normalizarEmail(email)).changes) throw new Aviso("Conta não encontrada.", 404);
+}
+
+const resumo = (texto) => createHash("sha256").update(String(texto ?? "")).digest("hex");
+
+/** Convite de uso único para criar o super admin. Só o resumo fica no banco; um convite novo anula o anterior. */
+export function criarConvite(db, agora = Date.now()) {
+  const convite = randomBytes(32).toString("base64url");
+  gravarAjuste(db, "convite", `${resumo(convite)}:${agora + 7 * 864e5}`);
+  return convite;
+}
+
+/** Cria o super admin (ou promove a conta e troca a senha, se o e-mail já existe). Vale também como licença do app. */
+export function criarAdmin(db, { convite, nome, email, senha }, agora = Date.now()) {
+  const [certo, ate] = (lerAjuste(db, "convite") ?? "").split(":");
+  if (!certo || resumo(convite) !== certo || Number(ate) < agora) throw new Aviso("Este link já foi usado ou venceu. Peça um novo.", 403);
+  if (String(senha ?? "").length < 10) throw new Aviso("A senha do super admin precisa de pelo menos 10 caracteres.");
+  const c = prepararConta(email, senha);
+  db.prepare("INSERT INTO contas (email, senha, licenca_ate, nome, admin) VALUES (?, ?, ?, ?, 1) ON CONFLICT(email) DO UPDATE SET senha = excluded.senha, licenca_ate = excluded.licenca_ate, nome = excluded.nome, admin = 1, bloqueada = 0")
+    .run(c.email, c.senha, somarDias("", 3650), String(nome ?? "").trim().slice(0, 120));
+  db.prepare("DELETE FROM ajustes WHERE chave = 'convite'").run();
+}
+
+export function conferirAdmin(db, email, senha) {
+  const c = db.prepare("SELECT senha FROM contas WHERE email = ? AND admin = 1").get(normalizarEmail(email));
+  return !!c && confere(String(senha ?? ""), c.senha);
 }
 
 /** Libera a licença de um pedido pago. Pode ser chamada várias vezes: só a primeira soma os dias. */
@@ -130,7 +159,7 @@ export const gravarAjuste = (db, chave, valor) =>
 export const liberarPcs = (db, email) => db.prepare("DELETE FROM pcs WHERE email = ?").run(normalizarEmail(email)).changes;
 
 export const listar = (db) =>
-  db.prepare("SELECT c.email, c.nome, c.licenca_ate, c.bloqueada, COUNT(p.dispositivo) AS pcs FROM contas c LEFT JOIN pcs p USING (email) GROUP BY c.email ORDER BY c.licenca_ate").all();
+  db.prepare("SELECT c.email, c.nome, c.licenca_ate, c.bloqueada, c.admin, COUNT(p.dispositivo) AS pcs FROM contas c LEFT JOIN pcs p USING (email) GROUP BY c.email ORDER BY c.licenca_ate").all();
 
 /**
  * Confere conta, licença e limite de computadores. Com `senha` é um login; sem ela, uma renovação de passe

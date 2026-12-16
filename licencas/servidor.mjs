@@ -1,10 +1,10 @@
 // Servidor do Fusemotion: site, login e renovação do passe, compra com Pix e painel do dono.
 // Sem dependências (node:http + node:sqlite). Sobe com iniciar.mjs.
-import { createHash, createPublicKey, randomBytes, timingSafeEqual } from "node:crypto";
+import { createPublicKey, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
-import { autorizar, Aviso, bloquear, criarConta, lerAjuste, liberarPcs, listar, renovar, sair, trocarSenha } from "./banco.mjs";
+import { autorizar, Aviso, bloquear, conferirAdmin, criarAdmin, criarConta, lerAjuste, liberarPcs, listar, renovar, sair, trocarSenha } from "./banco.mjs";
 import { criarCompras } from "./compra.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 
@@ -25,7 +25,7 @@ function carregarSite(pasta) {
   return arquivos;
 }
 
-export function criarServidor({ db, chavePrivada, senhaPainel, pastaSite, asaasUrl }) {
+export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
   const chavePublica = createPublicKey(chavePrivada).export({ type: "spki", format: "pem" });
   const compras = criarCompras({ db, asaasUrl });
   const site = carregarSite(pastaSite);
@@ -40,8 +40,14 @@ export function criarServidor({ db, chavePrivada, senhaPainel, pastaSite, asaasU
 
   // shortcut: sessões do painel ficam na memória; reiniciar o servidor pede a senha de novo.
   const sessoes = new Map();
-  const resumo = (t) => createHash("sha256").update(String(t ?? "")).digest();
   const logado = (req) => (sessoes.get(/(?:^|;\s*)painel=([\w-]+)/.exec(req.headers.cookie ?? "")?.[1]) ?? 0) > Date.now();
+
+  const abrirSessao = (res) => {
+    const id = randomBytes(32).toString("base64url");
+    sessoes.set(id, Date.now() + SESSAO);
+    res.setHeader("set-cookie", `painel=${id}; Path=/api/painel; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSAO / 1000}`);
+    return { ok: true };
+  };
 
   const publicas = {
     "/api/entrar": (b) => {
@@ -60,12 +66,11 @@ export function criarServidor({ db, chavePrivada, senhaPainel, pastaSite, asaasU
       return { ok: true };
     },
     "/api/comprar": (b) => compras.comprar(b),
-    "/api/painel/entrar": (b, res) => {
-      if (!senhaPainel || !timingSafeEqual(resumo(b.senha), resumo(senhaPainel))) return { erro: "Senha incorreta.", status: 403 };
-      const id = randomBytes(32).toString("base64url");
-      sessoes.set(id, Date.now() + SESSAO);
-      res.setHeader("set-cookie", `painel=${id}; Path=/api/painel; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSAO / 1000}`);
-      return { ok: true };
+    "/api/painel/entrar": (b, res) => (conferirAdmin(db, b.email, b.senha) ? abrirSessao(res) : { erro: "E-mail ou senha incorretos.", status: 403 }),
+    "/api/painel/primeiro-acesso": (b, res) => {
+      criarAdmin(db, b);
+      sessoes.clear();
+      return abrirSessao(res);
     },
   };
   // Só com a sessão do painel.

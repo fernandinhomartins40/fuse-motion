@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createServer } from "node:http";
 import test from "node:test";
-import { abrirBanco, confirmarPedido, criarConta, liberarPcs } from "./banco.mjs";
+import { abrirBanco, confirmarPedido, criarConta, criarConvite, liberarPcs } from "./banco.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 import { criarServidor } from "./servidor.mjs";
 
@@ -62,7 +62,7 @@ test("compra com Pix: libera uma vez só, não troca a senha de quem já é clie
     const dado = req.url.includes("pixQrCode") ? { payload: "000201pix", encodedImage: "QUJD" } : id ? { status: pagos.has(id) ? "RECEIVED" : "PENDING" } : { id: `${req.url === "/payments" ? "pay" : "cus"}_${++n}` };
     res.end(JSON.stringify(dado));
   }).listen(0);
-  const srv = criarServidor({ db, chavePrivada: privada, senhaPainel: "painel-senha-teste", asaasUrl: `http://127.0.0.1:${asaas.address().port}` }).listen(0);
+  const srv = criarServidor({ db, chavePrivada: privada, asaasUrl: `http://127.0.0.1:${asaas.address().port}` }).listen(0);
   const url = `http://127.0.0.1:${srv.address().port}`;
   let cookie = "";
   let ip = 0; // um IP por pedido, para não bater no limite de tentativas
@@ -73,12 +73,26 @@ test("compra com Pix: libera uma vez só, não troca a senha de quem já é clie
   };
   const pedido = async (id) => (await fetch(`${url}/api/pedido?id=${id}`)).json();
   const compra = { nome: "Ana Souza", email: "Ana@Exemplo.com", cpfCnpj: "123.456.789-09", senha: "senha-da-ana" };
-  const ate = () => Date.parse(db.prepare("SELECT licenca_ate FROM contas").get().licenca_ate);
+  const ate = () => Date.parse(db.prepare("SELECT licenca_ate FROM contas WHERE email = 'ana@exemplo.com'").get().licenca_ate);
   try {
     assert.equal((await post("/api/comprar", compra)).status, 503);
     assert.equal((await post("/api/painel/dados")).status, 401);
-    assert.equal((await post("/api/painel/entrar", { senha: "errada" })).status, 403);
-    assert.equal((await post("/api/painel/entrar", { senha: "painel-senha-teste" })).status, 200);
+    const dono = { nome: "Dono", email: "Dono@Exemplo.com", senha: "senha-do-dono-1" };
+    const vencido = criarConvite(db, Date.now() - 8 * 864e5);
+    assert.equal((await post("/api/painel/primeiro-acesso", { ...dono, convite: vencido })).status, 403);
+    assert.equal((await post("/api/painel/primeiro-acesso", dono)).status, 403);
+    const convite = criarConvite(db);
+    assert.equal((await post("/api/painel/primeiro-acesso", { ...dono, senha: "curta", convite })).status, 400);
+    assert.equal((await post("/api/painel/primeiro-acesso", { ...dono, convite })).status, 200);
+    assert.equal((await post("/api/painel/dados")).clientes[0].admin, 1);
+    cookie = "";
+    assert.equal((await post("/api/painel/primeiro-acesso", { ...dono, senha: "senha-do-invasor", convite })).status, 403);
+    criarConta(db, "comum@exemplo.com", "senha-comum-1");
+    assert.equal((await post("/api/painel/entrar", { email: "comum@exemplo.com", senha: "senha-comum-1" })).status, 403);
+    assert.equal((await post("/api/painel/entrar", { email: dono.email, senha: "errada" })).status, 403);
+    assert.equal((await post("/api/painel/entrar", dono)).status, 200);
+    assert.equal((await post("/api/painel/bloquear", { email: dono.email, sim: true })).status, 400);
+    assert.equal((await post("/api/entrar", { ...dono, dispositivo: "pc-dono" })).status, 200);
     assert.equal((await post("/api/painel/pix", { chave: "chave-errada-1234567890" })).status, 400);
     assert.equal((await post("/api/painel/pix", { chave: "chave-de-teste-1234567890" })).status, 200);
 

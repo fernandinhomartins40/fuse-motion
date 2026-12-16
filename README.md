@@ -43,11 +43,11 @@ O endereço do servidor de licenças que vai no instalador está em `package.jso
 
 ## Site e licenças (fusemotion.com.br)
 
-A pasta `licencas/` é um servidor só: site, login do app, compra com Pix (Asaas) e painel em https://fusemotion.com.br/painel. No painel dá para criar cliente, renovar, trocar senha, bloquear, liberar computadores e colar a chave do Asaas.
+A pasta `licencas/` é um servidor só: site, login do app, compra com Pix (Asaas) e painel em https://fusemotion.com.br/painel. No painel dá para criar cliente, renovar, trocar senha, bloquear, liberar computadores e colar a chave do Asaas. O super admin é criado por um link de uso único; para gerar outro (ou se esquecer a senha): `ssh fusemotion-vps docker exec fusemotion-web-1 node convite.mjs`.
 
 Push na `main` que mexe em `site/` ou `licencas/` publica sozinho (`.github/workflows/deploy.yml`): o GitHub monta a imagem e a VPS só baixa. Nenhum vídeo é renderizado na VPS.
 
-Na VPS: `/opt/fusemotion` (`compose.yaml` e `.env` com `LICENCA_CHAVE_PRIVADA` e `PAINEL_SENHA`), porta local 8390, nginx em `/etc/nginx/sites-available/fusemotion`. O deploy não atualiza os arquivos de `licencas/vps/`; ao mudar um deles, reinstale:
+Na VPS: `/opt/fusemotion` (`compose.yaml` e `.env` com `LICENCA_CHAVE_PRIVADA`), porta local 8390, nginx em `/etc/nginx/sites-available/fusemotion`. O deploy não atualiza os arquivos de `licencas/vps/`; ao mudar um deles, reinstale:
 
 ```
 scp licencas/vps/compose.yaml fusemotion-vps:/opt/fusemotion/compose.yaml

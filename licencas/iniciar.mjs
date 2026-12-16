@@ -1,4 +1,4 @@
-// Variáveis: LICENCA_CHAVE_PRIVADA (PEM Ed25519, segredo), PAINEL_SENHA (segredo), LICENCAS_BANCO (arquivo .db),
+// Variáveis: LICENCA_CHAVE_PRIVADA (PEM Ed25519, segredo), LICENCAS_BANCO (arquivo .db),
 // SITE (pasta do site) e PORTA (padrão 8787).
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -8,8 +8,6 @@ import { criarServidor } from "./servidor.mjs";
 
 const chavePrivada = process.env.LICENCA_CHAVE_PRIVADA?.replace(/\\n/g, "\n");
 if (!chavePrivada) throw new Error("Falta LICENCA_CHAVE_PRIVADA.");
-const senhaPainel = process.env.PAINEL_SENHA;
-if (!senhaPainel || senhaPainel.length < 12) throw new Error("Falta PAINEL_SENHA com pelo menos 12 caracteres.");
 const arquivo = process.env.LICENCAS_BANCO ?? "/dados/licencas.db";
 const db = abrirBanco(arquivo);
 
@@ -31,5 +29,5 @@ setInterval(copiar, 24 * 3600_000);
 
 const porta = Number(process.env.PORTA ?? 8787);
 const pastaSite = resolve(process.env.SITE ?? fileURLToPath(new URL("../site", import.meta.url)));
-criarServidor({ db, chavePrivada, senhaPainel, pastaSite }).listen(porta, () => console.log(`Fusemotion na porta ${porta}`));
+criarServidor({ db, chavePrivada, pastaSite }).listen(porta, () => console.log(`Fusemotion na porta ${porta}`));
 process.on("SIGTERM", () => process.exit(0));
