@@ -1,0 +1,17 @@
+# Fuseco Motion
+
+Vídeos motion feitos por IA, do estilo ao MP4. Irmão do Fuseco (`C:\FuseDev\codefuse`): reaproveita os motores do Claude e do Codex, as contas e o visual. Visão geral em `README.md`.
+
+## Regras inegociáveis (vêm do Fuseco)
+
+1. A conta é sempre a escolhida pelo dono no passo Roteiro e voz. Nunca trocar ou escolher conta sozinho.
+2. Nunca ler, copiar ou registrar o conteúdo das credenciais. Login = só a existência do arquivo.
+3. Chaves de voz só no cofre do Windows (`src/chaves.ts`). Nunca em arquivo, log, resposta HTTP ou prompt.
+4. Servidor e prévia só em 127.0.0.1. Toda rota que age confere Host e Origin (`src/origem.ts`).
+5. Vídeos sem fonte com serifa: só Anton, Inter e JetBrains Mono.
+
+## Convenções
+
+- Textos da interface em português do Brasil, frases curtas, sem "por favor" e sem exclamação.
+- `src/motores/` é cópia do Fuseco: ao corrigir algo lá, trazer para cá também.
+- Após implementar e validar, commit e push. Nunca commitar `data/`, chaves ou `.env`.

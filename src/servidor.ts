@@ -1,0 +1,221 @@
+// Servidor local do Fuseco Motion: só em 127.0.0.1, como o Fuseco. Porta 4778 (o Fuseco usa 4777).
+import { spawn, type ChildProcess } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import express from "express";
+import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves.js";
+import { contasDoFuseco, criarProjeto, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, salvarProjeto, type Projeto } from "./config.js";
+import { ESTILOS } from "./estilos.js";
+import { gerar, ouvir, parar, render, responderPermissao, trabalhando } from "./estudio.js";
+import { hostLocal, origemLocal } from "./origem.js";
+import { VOZ_PADRAO } from "./voz.js";
+
+const PORTA = Number(process.env.PORTA ?? 4778);
+const PORTA_PREVIA = PORTA + 1;
+
+// ---------- Oficina: um node_modules para todos os vídeos e o Vite da prévia ----------
+
+let oficina: "pronta" | "instalando" | "erro" = "instalando";
+let erroOficina = "";
+let vite: ChildProcess | undefined;
+const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+
+function subirPrevia() {
+  vite = spawn(process.execPath, [join(OFICINA, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORTA_PREVIA)], {
+    cwd: OFICINA,
+    windowsHide: true,
+    stdio: "ignore",
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+  });
+  vite.on("exit", () => (vite = undefined));
+}
+
+function prepararOficina() {
+  mkdirSync(OFICINA, { recursive: true });
+  for (const a of ["package.json", "vite.config.mjs"]) copyFileSync(join(RAIZ, "oficina", a), join(OFICINA, a));
+  if (existsSync(join(OFICINA, "node_modules", "@remotion", "player"))) {
+    oficina = "pronta";
+    return subirPrevia();
+  }
+  // Primeira vez: instala Remotion, Player e Vite (alguns minutos).
+  const p = spawn(npm, ["install", "--no-audit", "--no-fund"], { cwd: OFICINA, windowsHide: true, shell: true });
+  p.stderr.on("data", (d) => (erroOficina = (erroOficina + d).slice(-800)));
+  p.on("close", (codigo) => {
+    oficina = codigo === 0 ? "pronta" : "erro";
+    if (codigo === 0) subirPrevia();
+  });
+}
+
+// ---------- Rotas ----------
+
+const app = express();
+// Host local em tudo (DNS rebinding); Origin do app em tudo que age (CSRF).
+app.use((req, res, next) => {
+  const leitura = req.method === "GET" || req.method === "HEAD";
+  if (hostLocal(req.headers.host, PORTA) && (leitura || origemLocal(req.headers.origin, PORTA))) return next();
+  res.status(403).json({ erro: "Pedido recusado: só o próprio app pode agir aqui." });
+});
+app.use("/api", express.json({ limit: "60mb" }));
+
+const projetoOu404 = (id: string, res: express.Response): Projeto | undefined => {
+  const p = lerProjeto(id);
+  if (!p) res.status(404).json({ erro: "Projeto não encontrado." });
+  return p;
+};
+const arquivosDe = (id: string, pasta: string) => {
+  const dir = join(pastaProjeto(id), "public", pasta);
+  return existsSync(dir) ? readdirSync(dir).filter((n) => /\.(png|jpe?g|webp|svg)$/i.test(n)) : [];
+};
+
+app.get("/api/estado", (_req, res) => {
+  res.json({
+    oficina,
+    erroOficina: oficina === "erro" ? erroOficina : undefined,
+    previa: `http://127.0.0.1:${PORTA_PREVIA}`,
+    contas: contasDoFuseco().map(({ id, nome, provedor, logado }) => ({ id, nome, provedor, logado })),
+    chaves: { elevenlabs: !!lerChave("elevenlabs"), openai: !!lerChave("openai") },
+    vozPadrao: VOZ_PADRAO,
+    estilos: ESTILOS,
+    projetos: listarProjetos().map((p) => ({ id: p.id, nome: p.nome, estilo: p.estilo, video: !!p.video })),
+  });
+});
+
+app.post("/api/projetos", (req, res) => {
+  const nome = String(req.body?.nome ?? "").trim().slice(0, 80);
+  if (!nome) return void res.status(400).json({ erro: "Dê um nome ao vídeo." });
+  const contas = contasDoFuseco().filter((c) => c.logado);
+  const p = criarProjeto(nome, {
+    estilo: ESTILOS[0].id,
+    marca: { nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa." },
+    roteiro: { falas: [`Conheça ${nome}.`, "Tudo o que você precisa, na palma da sua mão.", `${nome}. Baixe agora.`], pronuncia: {}, pedido: "" },
+    voz: { provedor: lerChave("elevenlabs") ? "elevenlabs" : "nenhuma", vozId: VOZ_PADRAO.elevenlabs },
+    equipe: { autor: (contas.find((c) => c.provedor === "codex") ?? contas[0])?.id ?? "", revisor: contas.find((c) => c.provedor === "claude")?.id },
+  });
+  res.json(p);
+});
+
+app.get("/api/projetos/:id", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (p) res.json({ ...p, telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca"), trabalhando: trabalhando(p.id) });
+});
+
+const cor = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
+app.put("/api/projetos/:id", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const b = req.body ?? {};
+  if (typeof b.estilo === "string" && ESTILOS.some((e) => e.id === b.estilo)) p.estilo = b.estilo;
+  if (b.marca) {
+    const cores = b.marca.cores ?? {};
+    if (!["principal", "clara", "escura", "fundo"].every((k) => cor(cores[k]))) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
+    p.marca = { nome: String(b.marca.nome ?? "").slice(0, 80), site: String(b.marca.site ?? "").slice(0, 120), cores, regras: String(b.marca.regras ?? "").slice(0, 2000) };
+  }
+  if (b.roteiro) {
+    const falas = (Array.isArray(b.roteiro.falas) ? b.roteiro.falas : []).map(String).map((f: string) => f.trim()).filter(Boolean).slice(0, 20);
+    if (!falas.length) return void res.status(400).json({ erro: "O roteiro precisa de pelo menos uma fala." });
+    const pronuncia = Object.fromEntries(Object.entries(b.roteiro.pronuncia ?? {}).map(([k, v]) => [String(k), String(v)]).filter(([k, v]) => k && v));
+    p.roteiro = { falas, pronuncia, pedido: String(b.roteiro.pedido ?? "").slice(0, 4000) };
+  }
+  if (b.voz && ["elevenlabs", "openai", "nenhuma"].includes(b.voz.provedor)) p.voz = { provedor: b.voz.provedor, vozId: String(b.voz.vozId ?? "").slice(0, 60) };
+  if (b.equipe) p.equipe = { autor: String(b.equipe.autor ?? ""), revisor: b.equipe.revisor ? String(b.equipe.revisor) : undefined };
+  salvarProjeto(p);
+  res.json(p);
+});
+
+// Telas do app e logo: chegam em base64 e vão para public/telas ou public/marca.
+app.post("/api/projetos/:id/arquivos", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const pasta = req.body?.pasta === "marca" ? "marca" : "telas";
+  const nome = basename(String(req.body?.nome ?? "")).replace(/[^\w.-]+/g, "-");
+  if (!/\.(png|jpe?g|webp|svg)$/i.test(nome)) return void res.status(400).json({ erro: "Envie PNG, JPG, WEBP ou SVG." });
+  const dir = join(pastaProjeto(p.id), "public", pasta);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, nome), Buffer.from(String(req.body?.dados ?? ""), "base64"));
+  res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
+});
+
+app.put("/api/chaves/:servico", (req, res) => {
+  const s = req.params.servico;
+  const chave = String(req.body?.chave ?? "").trim();
+  if (!ehServico(s)) return void res.status(404).json({ erro: "Serviço desconhecido." });
+  if (!FORMATO[s].regex.test(chave)) return void res.status(400).json({ erro: `Chave em formato errado. ${FORMATO[s].dica}` });
+  gravarChave(s, chave);
+  res.json({ ok: true });
+});
+
+app.delete("/api/chaves/:servico", (req, res) => {
+  if (!ehServico(req.params.servico)) return void res.status(404).json({ erro: "Serviço desconhecido." });
+  apagarChave(req.params.servico);
+  res.json({ ok: true });
+});
+
+app.post("/api/projetos/:id/gerar", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  if (oficina !== "pronta") return void res.status(409).json({ erro: "O motor de vídeo ainda está sendo instalado." });
+  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
+  const ajuste = typeof req.body?.ajuste === "string" && req.body.ajuste.trim() ? req.body.ajuste.trim().slice(0, 4000) : undefined;
+  void gerar(p.id, ajuste);
+  res.json({ ok: true });
+});
+
+app.post("/api/projetos/:id/render", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
+  void render(p.id);
+  res.json({ ok: true });
+});
+
+app.post("/api/projetos/:id/parar", (req, res) => {
+  parar(req.params.id);
+  res.json({ ok: true });
+});
+
+app.post("/api/projetos/:id/permissao/:pedido", (req, res) => {
+  const ok = responderPermissao(req.params.id, req.params.pedido, { permitir: req.body?.permitir === true }, req.body?.todos === true);
+  res.status(ok ? 200 : 404).json({ ok });
+});
+
+// Eventos ao vivo do estúdio (SSE).
+app.get("/api/projetos/:id/eventos", (req, res) => {
+  if (!lerProjeto(req.params.id)) return void res.status(404).end();
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+  const sair = ouvir(req.params.id, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
+  const pulso = setInterval(() => res.write(": pulso\n\n"), 20_000);
+  req.on("close", () => {
+    sair();
+    clearInterval(pulso);
+  });
+});
+
+app.get("/api/projetos/:id/video", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  if (!p.video || !existsSync(p.video)) return void res.status(404).json({ erro: "O vídeo ainda não foi renderizado." });
+  res.sendFile(p.video);
+});
+
+app.post("/api/projetos/:id/abrir-pasta", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const alvo = p.video && existsSync(p.video) ? ["/select,", p.video] : [pastaProjeto(p.id)];
+  spawn("explorer.exe", alvo, { detached: true, stdio: "ignore" }).unref();
+  res.json({ ok: true });
+});
+
+const web = join(RAIZ, "web", "dist");
+app.use(express.static(web));
+app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(web, "index.html")));
+
+prepararOficina();
+const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fuseco Motion em http://127.0.0.1:${PORTA}`));
+const sair = () => {
+  vite?.kill();
+  servidor.close();
+  process.exit(0);
+};
+process.on("SIGINT", sair);
+process.on("SIGTERM", sair);
+export { servidor };

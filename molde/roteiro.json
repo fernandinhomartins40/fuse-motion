@@ -1,0 +1,27 @@
+{
+  "voz": "Qrdut83w0Cr152Yb4Xn3",
+  "nomeVoz": "Paulo (masculina, grave, comercial)",
+  "modelo": "eleven_v4",
+  "semente": 1414,
+  "ajustes": {
+    "stability": 0.5,
+    "similarity_boost": 0.8,
+    "use_speaker_boost": true,
+    "speed": 1.08
+  },
+  "pronuncia": {
+    "M2 Auto Center": "Eme Dois Áuto Cênter",
+    "m2centerauto.com.br": "eme dois center auto, ponto com, ponto bê érre",
+    "App Store": "Ép Istór",
+    "Google Play": "Gúgou Plêi"
+  },
+  "falas": [
+    "Conheça o aplicativo da M2 Auto Center.",
+    "Tudo do seu carro: orçamentos, revisões e compras,",
+    "em tempo real, na palma da sua mão.",
+    "Acompanhe a sua garagem, veja o histórico de revisões e receba os avisos da oficina direto no celular.",
+    "Chegou um orçamento? Aprove com um toque. Simples assim.",
+    "Baixe grátis na App Store ou na Google Play.",
+    "M2 Auto Center. Acesse: m2centerauto.com.br"
+  ]
+}
