@@ -35,6 +35,16 @@ export function infoDoLimite(info: SDKRateLimitInfo): InfoLimite {
   };
 }
 
+/** O JSON ainda incompleto de um Write ou Edit: qual arquivo e o texto que já chegou. */
+export function escritaParcial(json: string): { arquivo: string; texto: string } | undefined {
+  const arquivo = /"file_path"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(json);
+  if (!arquivo) return undefined;
+  const inicio = /"(?:content|new_string)"\s*:\s*"/.exec(json);
+  // Só até onde as sequências de escape estão completas.
+  const texto = inicio ? /^(?:[^"\\]|\\(?:u[0-9a-fA-F]{4}|[^u]))*/.exec(json.slice(inicio.index + inicio[0].length))![0] : "";
+  return { arquivo: JSON.parse(arquivo[1]), texto: JSON.parse(`"${texto}"`) };
+}
+
 /** query injetável para os testes. */
 export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Motor {
   /** usage do result soma o turno inteiro; input_tokens não conta os tokens lidos ou gravados no cache. */
@@ -57,6 +67,8 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
     let resultado: ResultadoTurno = { ok: true };
     let limiteAtingido = false;
     let escrevendo = "";
+    let entradaFerramenta: string | undefined;
+    let ultimaEscrita = 0;
     try {
       const conversa = consultar({
         prompt: op.texto + IDIOMA,
@@ -69,11 +81,10 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
           ...(op.esforco && { effort: op.esforco as EffortLevel }),
           includePartialMessages: true, // o texto aparece enquanto ele escreve
           permissionMode: "acceptEdits", // sem isto o SDK usa 'auto' (RF-09)
-          settingSources: ["user", "project", "local"],
+          settingSources: [], // o vídeo não pode mudar por regras, hooks e plugins do Claude Code do PC
           systemPrompt: { type: "preset", preset: "claude_code", append: IDIOMA }, // o dono só lê português
           settings: { language: "Português do Brasil" },
-          // Opcional: usar o Claude Code instalado na máquina em vez do binário do SDK.
-          pathToClaudeCodeExecutable: process.env.CLAUDE_EXECUTAVEL || undefined,
+          pathToClaudeCodeExecutable: acharClaude(),
           // MCP do codefuse: as ferramentas dele rodam sem pedido no painel (o turno de mídia pede o que precisar).
           // Grafo de código (stdio, só leitura): consultas liberadas como as do codefuse.
           ...((op.mcp || op.grafo) && {
@@ -85,11 +96,11 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
           }),
           canUseTool: async (ferramenta, entrada, { signal, suggestions }): Promise<PermissionResult> => {
             const r = await op.eventos.pedirPermissao(
-              { ferramenta, resumo: resumirEntrada(entrada), podeSempre: (suggestions?.length ?? 0) > 0 },
+              { ferramenta, resumo: resumirEntrada(entrada), comando: typeof entrada.command === "string" ? entrada.command : undefined, podeSempre: (suggestions?.length ?? 0) > 0 },
               signal,
             );
             if (op.sinal.aborted) return { behavior: "deny", message: "Sessão interrompida.", interrupt: true };
-            if (!r.permitir) return { behavior: "deny", message: "Negado pelo usuário no painel." };
+            if (!r.permitir) return { behavior: "deny", message: r.motivo ?? "Negado pelo usuário no painel." };
             if (r.sempre && suggestions?.length) return { behavior: "allow", updatedPermissions: suggestions };
             return { behavior: "allow" };
           },
@@ -100,7 +111,16 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
         if (msg.type === "stream_event") {
           const ev = msg.event;
           if (msg.parent_tool_use_id) continue; // ajudante: só o resultado dele interessa
-          if (ev.type === "content_block_start") escrevendo = "";
+          if (ev.type === "content_block_start") {
+            escrevendo = "";
+            entradaFerramenta = ev.content_block.type === "tool_use" && /^(Write|Edit)$/.test(ev.content_block.name) ? "" : undefined;
+          } else if (ev.type === "content_block_delta" && ev.delta.type === "input_json_delta" && entradaFerramenta !== undefined) {
+            entradaFerramenta += ev.delta.partial_json;
+            if (Date.now() - ultimaEscrita < 200) continue; // a tela não precisa de cada pedaço
+            ultimaEscrita = Date.now();
+            const e = escritaParcial(entradaFerramenta);
+            if (e) op.eventos.escrevendo?.(e.arquivo, e.texto);
+          }
           else if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
             escrevendo += ev.delta.text;
             op.eventos.parcial?.(escrevendo);
@@ -147,7 +167,7 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
     arquivoLogin: (conta) => join(conta.pasta, ".credentials.json"),
     comandoLogin(conta) {
       const exe = acharClaude();
-      if (!exe) throw new Error("Claude Code não encontrado. Reinstale o Fuseco.");
+      if (!exe) throw new Error("Claude não encontrado. Reinstale o Fusemotion.");
       // ambienteDoPerfil: sem ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN e CLAUDE_CODE_OAUTH_TOKEN, com CLAUDE_CONFIG_DIR da conta.
       return { exe, args: ["auth", "login", "--claudeai"], env: ambienteDoPerfil(conta) };
     },
@@ -175,7 +195,7 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
         await new Promise((r) => abort.signal.addEventListener("abort", r));
       }
       try {
-        const lista = await consultar({ prompt: vazia(), options: { env: ambienteDoPerfil(conta), abortController: abort, pathToClaudeCodeExecutable: process.env.CLAUDE_EXECUTAVEL || undefined } }).supportedModels();
+        const lista = await consultar({ prompt: vazia(), options: { env: ambienteDoPerfil(conta), abortController: abort, pathToClaudeCodeExecutable: acharClaude() } }).supportedModels();
         const padrao = lista.find((m) => m.value === "default")?.resolvedModel;
         return lista
           .filter((m) => m.value !== "default")

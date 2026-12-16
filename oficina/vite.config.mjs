@@ -9,6 +9,7 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     strictPort: true,
+    hmr: { overlay: false }, // erro de meio de trabalho da IA: a prévia mostra o próprio aviso
     // Só a tela do app (outra porta do 127.0.0.1) lê daqui, para as fontes da prévia da marca.
     cors: { origin: /^http:\/\/127\.0\.0\.1:\d+$/ },
     // No app instalado, node_modules é um atalho para a pasta do instalador.

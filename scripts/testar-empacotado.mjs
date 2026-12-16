@@ -20,6 +20,11 @@ const esperar = async (url) => {
   throw new Error(`Sem resposta de ${url}`);
 };
 
+// As IAs vêm no instalador: o login precisa funcionar num PC sem Claude Code nem Codex.
+const ias = join(raiz, "resources", "app.asar.unpacked", "node_modules");
+for (const ia of ["@anthropic-ai/claude-agent-sdk-win32-x64/claude.exe", "@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"])
+  assert.match(execFileSync(join(ias, ia), ["--version"], { encoding: "utf8" }), /\d+\.\d+/, ia);
+
 const app = spawn(exe, [], { env, stdio: "inherit" });
 try {
   const licenca = await (await esperar(`http://127.0.0.1:${porta}/api/licenca`)).json();

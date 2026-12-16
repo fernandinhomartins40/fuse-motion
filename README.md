@@ -1,6 +1,6 @@
 # Fusemotion
 
-App do Windows para criar vídeos motion com IA, do estilo ao MP4. O render roda no PC do cliente, não em servidor. Visual próprio (preto, painéis lisos, verde-lima `#C6FF00`), desenhado a partir de `Fusemotion-Assets-4K`. Usa as contas do Claude Code e do Codex do PC e guarda as chaves de voz no cofre do Windows.
+App do Windows para criar vídeos motion com IA, do estilo ao MP4. O render roda no PC do cliente, não em servidor. Visual próprio (preto, painéis lisos, verde-lima `#C6FF00`), desenhado a partir de `Fusemotion-Assets-4K`. O login do Claude e do ChatGPT é feito dentro do app (`src/contas.ts`), sem precisar de nada instalado antes, e o app guarda as chaves de voz no cofre do Windows.
 
 - Site: https://fusemotion.com.br
 - Instalador: https://github.com/fernandinhomartins40/fuse-motion/releases/latest/download/Fusemotion-Setup.exe

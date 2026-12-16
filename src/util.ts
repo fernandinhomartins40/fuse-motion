@@ -1,23 +1,24 @@
 // Ajudantes copiados do Fuseco (gestao-login.ts e sessoes.ts), para os motores funcionarem iguais.
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, sep } from "node:path";
 
-/** CLAUDE_EXECUTAVEL, senão `claude` no PATH, senão o claude.exe que vem com o SDK. */
+/** CLAUDE_EXECUTAVEL, senão o claude.exe que vem com o app (fora do asar, como o codex.exe), senão `claude` no PATH. */
 export function acharClaude(env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (env.CLAUDE_EXECUTAVEL && existsSync(env.CLAUDE_EXECUTAVEL)) return env.CLAUDE_EXECUTAVEL;
+  try {
+    const pkg = createRequire(import.meta.url).resolve("@anthropic-ai/claude-agent-sdk-win32-x64/package.json");
+    const exe = join(dirname(pkg), "claude.exe").replace(`app.asar${sep}`, `app.asar.unpacked${sep}`);
+    if (existsSync(exe)) return exe;
+  } catch {
+    // pacote ausente
+  }
   for (const dir of (env.PATH ?? env.Path ?? "").split(delimiter)) {
     if (!dir) continue;
     for (const nome of ["claude.exe", "claude.cmd"]) {
       const arquivo = join(dir.replace(/"/g, ""), nome);
       if (existsSync(arquivo)) return arquivo;
     }
-  }
-  try {
-    const exe = join(dirname(createRequire(import.meta.url).resolve("@anthropic-ai/claude-agent-sdk-win32-x64/package.json")), "claude.exe");
-    if (existsSync(exe)) return exe;
-  } catch {
-    // pacote ausente
   }
   return undefined;
 }

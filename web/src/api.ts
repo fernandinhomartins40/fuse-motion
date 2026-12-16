@@ -1,6 +1,8 @@
 // Tipos e chamadas ao servidor local (src/servidor.ts).
 export interface Estilo { id: string; nome: string; categoria: "produto" | "tipografia" | "3d"; fonte: string; resumo: string; direcao: string }
-export interface Conta { id: string; nome: string; provedor: "claude" | "codex"; logado: boolean }
+export interface Conta { id: string; nome: string; provedor: "claude" | "codex"; logado: boolean; email?: string; plano?: string }
+/** Ids das contas; sem roteiro = a mesma da animação, sem revisor = sem revisão. */
+export interface Equipe { roteiro?: string; autor: string; revisor?: string }
 /** Licença anual (src/licenca.ts). */
 export interface Licenca { exigida: boolean; ativa: boolean; email?: string; licencaAte?: string; validoAte?: string; erro?: string }
 
@@ -9,6 +11,7 @@ export interface Estado {
   erroOficina?: string;
   previa: string;
   contas: Conta[];
+  equipe: Equipe;
   chaves: { elevenlabs: boolean; openai: boolean };
   vozPadrao: { elevenlabs: string; openai: string };
   estilos: Estilo[];
@@ -22,7 +25,8 @@ export interface Projeto {
   marca: { nome: string; site: string; cores: { principal: string; clara: string; escura: string; fundo: string }; regras: string; fontes: { titulos: string; textos: string } };
   roteiro: { falas: string[]; pronuncia: Record<string, string>; pedido: string };
   voz: { provedor: "elevenlabs" | "openai" | "nenhuma"; vozId: string };
-  equipe: { roteiro?: string; autor: string; revisor?: string };
+  equipe: Equipe;
+  cenas: boolean[]; // uma por cena, true = a IA já criou; vazio = ainda não gerado
   video?: string;
   telas: string[];
   logos: string[];
@@ -33,12 +37,15 @@ export type Agente = "roteiro" | "voz" | "autor" | "revisor" | "render";
 export type Evento =
   | { tipo: "etapa"; agente: Agente; status: "trabalhando" | "feito" | "erro"; frase: string }
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }
-  | { tipo: "arquivo"; agente: Agente; arquivo: string }
+  | { tipo: "mensagem"; agente: Agente | "dono"; texto: string; naFila?: boolean }
+  | { tipo: "cena"; n: number; ativa: boolean; pronta: boolean }
+  | { tipo: "codigo"; arquivo: string; texto: string }
   | { tipo: "parcial"; agente: Agente; texto: string }
   | { tipo: "permissao"; id: string; agente: Agente; ferramenta: string; resumo: string }
   | { tipo: "permissaoRespondida"; id: string }
   | { tipo: "render"; quadro: number; total: number }
-  | { tipo: "fim"; ok: boolean; erro?: string; video?: string };
+  | { tipo: "fim"; ok: boolean; erro?: string; video?: string }
+  | { tipo: "aoVivo"; trabalhando: boolean };
 
 export async function api<T = unknown>(caminho: string, metodo = "GET", corpo?: unknown): Promise<T> {
   const r = await fetch(`/api${caminho}`, {

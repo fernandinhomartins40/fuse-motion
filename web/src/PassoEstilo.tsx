@@ -33,7 +33,7 @@ export function PassoEstilo({ estado, projeto, mudar, proximo }: { estado: Estad
 
   return (
     <>
-      <main className="dividido" style={{ gridTemplateColumns: "minmax(0, 1.25fr) minmax(380px, 1fr)" }}>
+      <main className="dividido com-previa">
         <section className="coluna" aria-labelledby="t-estilo">
           <h1 className="titulo" id="t-estilo">Escolha o estilo.</h1>
           <label className="busca">
@@ -68,7 +68,7 @@ export function PassoEstilo({ estado, projeto, mudar, proximo }: { estado: Estad
           {!lista.length && <p className="vazio-lista">{filtro === "favoritos" ? "Nenhum favorito ainda. Passe o mouse num estilo e toque na estrela." : "Nenhum estilo com esse nome."}</p>}
         </section>
         <section className="coluna palco pontilhado" aria-label="Prévia">
-          <Previa estado={estado} projeto={projeto} ponte={ponte} controles="simples" />
+          <Previa estado={estado} projeto={projeto} ponte={ponte} />
         </section>
       </main>
       <div className="barra">

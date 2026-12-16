@@ -1,11 +1,8 @@
-// Pastas, contas do Claude e do Codex e projetos de vídeo.
+// Pastas e projetos de vídeo. As contas de IA ficam em contas.ts.
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Provedor } from "./motores/contrato.js";
-import { motorClaude } from "./motores/claude.js";
-import { motorCodex } from "./motores/codex.js";
 
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Cria a pasta e devolve o caminho sem nome curto do Windows (FULANO~1): o Vite recusa qualquer caminho com "~". */
@@ -52,45 +49,6 @@ export function gravarJson(arquivo: string, dado: unknown): void {
 }
 export const lerJson = <T>(arquivo: string): T => JSON.parse(readFileSync(arquivo, "utf8").replace(/^﻿/, ""));
 
-// ---------- Contas do Claude Code e do Codex neste PC ----------
-
-export interface Conta {
-  id: string;
-  nome: string;
-  pasta: string;
-  provedor: Provedor;
-  logado: boolean;
-}
-
-const logado = (c: { id: string; pasta: string; provedor: Provedor }) => {
-  const login = (c.provedor === "claude" ? motorClaude : motorCodex).arquivoLogin(c);
-  return login ? existsSync(login) : false; // só a existência do arquivo, nunca o conteúdo
-};
-
-/**
- * Contas que já existem no PC: as pastas padrão (~/.claude, ~/.codex) e, se houver, as contas cadastradas no
- * Fuseco (%APPDATA%\codefuse\config\perfis.json). Só nomes e pastas, nunca credenciais.
- */
-export function contasDoPc(): Conta[] {
-  const casa = process.env.USERPROFILE || homedir();
-  const lista: Omit<Conta, "logado">[] = [
-    { id: "claude", nome: "Claude", pasta: join(casa, ".claude"), provedor: "claude" },
-    { id: "codex", nome: "Codex", pasta: join(casa, ".codex"), provedor: "codex" },
-  ];
-  const perfis = join(process.env.FUSECO_DADOS || join(process.env.APPDATA ?? join(casa, "AppData", "Roaming"), "codefuse"), "config", "perfis.json");
-  if (existsSync(perfis))
-    for (const p of lerJson<{ id: string; nome: string; pasta: string; provedor?: Provedor }[]>(perfis)) {
-      const provedor = p.provedor ?? "claude";
-      const pasta = expandirCaminho(p.pasta);
-      if (provedor !== "claude" && provedor !== "codex") continue;
-      const igual = lista.findIndex((c) => c.pasta.toLowerCase() === pasta.toLowerCase());
-      const conta = { id: p.id, nome: p.nome.replace(/\s+/g, " "), pasta, provedor };
-      if (igual >= 0) lista[igual] = conta; // o nome dado lá é melhor que "Claude"
-      else lista.push(conta);
-    }
-  return lista.map((c) => ({ ...c, logado: logado(c) }));
-}
-
 // ---------- Projetos de vídeo ----------
 
 export interface Marca {
@@ -109,7 +67,7 @@ export interface Projeto {
   marca: Marca;
   roteiro: { falas: string[]; pronuncia: Record<string, string>; pedido: string };
   voz: { provedor: "elevenlabs" | "openai" | "nenhuma"; vozId: string };
-  equipe: { roteiro?: string; autor: string; revisor?: string }; // ids de contasDoPc
+  equipe: { roteiro?: string; autor: string; revisor?: string }; // ids de contas.ts
   sessoes?: Record<string, string>; // conta -> conversa, para o ajuste continuar de onde parou
   video?: string; // último MP4 pronto
 }
@@ -126,6 +84,12 @@ export function idDoNome(nome: string, existentes: string[]): string {
   let n = 2;
   while (usados.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
+}
+
+/** Relê e grava só os campos dados: o dono pode ter mudado o projeto enquanto a IA trabalhava. */
+export function atualizarProjeto(id: string, campos: Partial<Projeto>): void {
+  const p = lerProjeto(id);
+  if (p) salvarProjeto({ ...p, ...campos });
 }
 
 export function listarProjetos(): Projeto[] {

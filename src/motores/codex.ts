@@ -26,7 +26,7 @@ export const INTERROMPIDO = "Interrompido.";
 export const PRAZO = { partidaMs: 60_000 };
 
 // Cada conta guarda o próprio login em <CODEX_HOME>\auth.json (e não no cofre do Windows).
-const ARGS_CONTA = ["-c", "cli_auth_credentials_store=file"];
+export const ARGS_CONTA = ["-c", "cli_auth_credentials_store=file"];
 // Modo api: provedor próprio que lê a chave do ambiente, sem gravar a chave no auth.json da conta.
 const ARGS_API = [
   "-c",
@@ -156,7 +156,7 @@ async function turno(op: OpcoesTurno): Promise<ResultadoTurno> {
 
   proc.stderr.on("data", () => {}); // só drena: o Codex escreve log no stderr
   proc.on("error", (e: NodeJS.ErrnoException) =>
-    fim({ ok: false, erro: e.code === "ENOENT" ? "Codex não encontrado. Reinstale o Fuseco." : `Codex: ${curto(e.message)}` }),
+    fim({ ok: false, erro: e.code === "ENOENT" ? "Codex não encontrado. Reinstale o Fusemotion." : `Codex: ${curto(e.message)}` }),
   );
   proc.on("close", () => {
     for (const p of pendentes.values()) p.falha(new Error("o Codex fechou"));
@@ -172,7 +172,7 @@ async function turno(op: OpcoesTurno): Promise<ResultadoTurno> {
     if (method === "item/commandExecution/requestApproval") {
       const q = params as P.CommandExecutionRequestApprovalParams;
       const resumo = q.command ?? comandos.get(q.itemId) ?? "comando";
-      return { decision: await permissao({ ferramenta: "shell", resumo, podeSempre: true }) };
+      return { decision: await permissao({ ferramenta: "shell", resumo, comando: q.command ?? undefined, pastaComando: q.cwd ?? undefined, podeSempre: true }) };
     }
     if (method === "item/fileChange/requestApproval") {
       const q = params as P.FileChangeRequestApprovalParams;
@@ -226,6 +226,9 @@ async function turno(op: OpcoesTurno): Promise<ResultadoTurno> {
       if (params.itemId !== escrevendo.id) escrevendo = { id: params.itemId, texto: "" };
       escrevendo.texto += params.delta ?? "";
       op.eventos.parcial?.(escrevendo.texto);
+    } else if (method === "item/fileChange/patchUpdated") {
+      const c = (params.changes as P.FileUpdateChange[] | undefined)?.at(-1);
+      if (c) op.eventos.escrevendo?.(c.path, c.diff ?? "");
     } else if (method === "thread/tokenUsage/updated") {
       const u = (params as P.ThreadTokenUsageUpdatedNotification).tokenUsage;
       if (u?.total && u.last) {

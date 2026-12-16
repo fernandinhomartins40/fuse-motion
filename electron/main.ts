@@ -1,5 +1,5 @@
 // App do Windows: sobe o servidor local na mesma máquina e abre a janela nele.
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, screen, shell } from "electron";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -25,7 +25,8 @@ else {
   app.whenReady().then(async () => {
     // dist/main.js e dist/servidor.js ficam lado a lado; o caminho em variável não deixa o esbuild juntar os dois.
     await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "servidor.js")).href);
-    janela = new BrowserWindow({ width: 1440, height: 960, minWidth: 1100, minHeight: 720, backgroundColor: "#070809", title: "Fusemotion", autoHideMenuBar: true });
+    const tela = screen.getPrimaryDisplay().workAreaSize; // notebook pequeno: a janela nunca passa da tela
+    janela = new BrowserWindow({ width: Math.min(1440, tela.width), height: Math.min(960, tela.height), minWidth: 900, minHeight: 560, backgroundColor: "#070809", title: "Fusemotion", autoHideMenuBar: true });
     janela.webContents.setWindowOpenHandler(({ url }) => {
       void shell.openExternal(url);
       return { action: "deny" };

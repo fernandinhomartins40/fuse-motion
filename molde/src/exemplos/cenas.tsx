@@ -1,7 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, random, useCurrentFrame } from 'remotion';
-import { C, MONO, NOME, PESADA, LEVE, SIGLA, SITE, UI, mola } from './tema';
-import { Digita, Estrela, Grade, Icone, Letras, Mascara, Rastro } from './ui';
+import { C, MONO, NOME, PESADA, LEVE, SIGLA, SITE, UI, mola } from '../tema';
+import { Digita, Estrela, Grade, Icone, Letras, Mascara, Rastro } from '../ui';
 
 const lim = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 

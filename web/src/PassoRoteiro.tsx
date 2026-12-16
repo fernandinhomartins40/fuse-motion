@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, AudioLines, CircleCheck, FileText, GripVertical, Layers, Pause, Pencil, Play, Plus, Repeat, Sparkles, Trash2, User } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, AudioLines, GripVertical, Pause, Pencil, Play, Plus, Repeat, Sparkles, Trash2, User } from "lucide-react";
 import { api, arquivoPublico, mmss, type Estado, type Evento, type Projeto } from "./api";
+import { PAPEIS } from "./Contas";
 import { IconeIa } from "./IconeIa";
 import { Onda } from "./Onda";
 
@@ -18,7 +19,7 @@ export function inicios(p: Projeto): number[] {
 }
 
 /** Passo 3: as cenas do roteiro à esquerda; narração e equipe de IA à direita. */
-export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirAjustes, gerar }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; recarregar: () => void; abrirAjustes: () => void; gerar: () => void }) {
+export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, gerar }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; recarregar: () => void; abrirContas: () => void; gerar: () => void }) {
   const r = projeto.roteiro;
   const [ordenar, setOrdenar] = useState(false);
   const [arrastada, setArrastada] = useState<number>();
@@ -47,14 +48,20 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirAjustes,
   // O roteirista trabalha no servidor: acompanha os eventos e recarrega as falas no fim.
   useEffect(() => {
     if (!status.startsWith("…")) return;
+    let aoVivo = false;
+    let ultimo: Extract<Evento, { tipo: "fim" }> | undefined;
     const fonte = new EventSource(`/api/projetos/${projeto.id}/eventos`);
     fonte.onmessage = (m) => {
       const e = JSON.parse(m.data) as Evento;
-      if (e.tipo === "fim") {
-        setStatus(e.ok ? "Roteiro atualizado" : e.erro ?? "O roteirista parou.");
+      if (e.tipo === "fim") ultimo = e;
+      // A conversa antiga é repetida primeiro: só vale o fim com o roteirista já parado.
+      if (e.tipo === "aoVivo" && e.trabalhando) ultimo = undefined;
+      if (ultimo && (e.tipo === "aoVivo" || (e.tipo === "fim" && aoVivo))) {
+        setStatus(ultimo.ok ? "Roteiro atualizado" : ultimo.erro ?? "O roteirista parou.");
         fonte.close();
         recarregar();
       }
+      if (e.tipo === "aoVivo") aoVivo = true;
     };
     return () => fonte.close();
   }, [status, projeto.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,20 +86,14 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirAjustes,
     } else a.pause();
   };
 
-  const equipe = [
-    ["roteiro", "Roteiro", FileText, true],
-    ["autor", "Animação", Play, false],
-    ["revisor", "Revisão", CircleCheck, true],
-  ] as const;
-
   return (
     <>
-      <main className="dividido" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(360px, 1fr)", padding: "0 28px", gap: 28 }}>
-        <section className="coluna" style={{ padding: "30px 0" }} aria-labelledby="t-roteiro">
+      <main className="dividido passo-roteiro">
+        <section className="coluna" aria-labelledby="t-roteiro">
           <div className="cab-roteiro">
             <div>
               <h1 className="titulo" id="t-roteiro">Roteiro e voz</h1>
-              <p className="sub mono" style={{ fontSize: 19, color: "var(--texto)" }}>{r.falas.length} {r.falas.length === 1 ? "cena" : "cenas"} · {Math.round(totalSeg)} s · 9:16</p>
+              <p className="sub mono">{r.falas.length} {r.falas.length === 1 ? "cena" : "cenas"} · {Math.round(totalSeg)} s · 9:16</p>
             </div>
             <div className="acoes">
               <button className="link" onClick={() => { falas([...r.falas, ""]); setTimeout(() => campos.current[r.falas.length]?.focus(), 0); }}><Plus size={22} /> Adicionar cena</button>
@@ -131,9 +132,9 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirAjustes,
           </ol>
         </section>
 
-        <aside className="cartao lado" style={{ margin: "30px 0", overflow: "auto" }}>
+        <aside className="cartao lado">
           <h2>Narração</h2>
-          {semChave && <p className="aviso">Falta a chave da {servico === "openai" ? "OpenAI" : "ElevenLabs"}.<button onClick={abrirAjustes}>Colocar a chave</button></p>}
+          {semChave && <p className="aviso">Falta a chave da {servico === "openai" ? "OpenAI" : "ElevenLabs"}.<button onClick={abrirContas}>Colocar a chave</button></p>}
           <label className="campo-linha">
             <AudioLines size={24} aria-hidden="true" />
             <span className="oculto">Serviço de voz</span>
@@ -188,9 +189,10 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirAjustes,
           </details>
 
           <hr />
-          <h2>Equipe de IA</h2>
+          <div className="cab-equipe"><h2>Equipe de IA</h2><button className="link" onClick={abrirContas}>Contas</button></div>
+          {!projeto.equipe.autor && <p className="aviso">Escolha a IA que cria as cenas.{!logadas.length && <button onClick={abrirContas}>Entrar em uma conta</button>}</p>}
           <div className="equipe">
-            {equipe.map(([papel, nome, Icone, opcional]) => {
+            {PAPEIS.map(([papel, nome, Icone, vazio]) => {
               const conta = estado.contas.find((c) => c.id === projeto.equipe[papel]);
               return (
                 <label key={papel} className="campo-linha">
@@ -198,17 +200,12 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirAjustes,
                   <span className="papel">{nome}</span>
                   <IconeIa provedor={conta?.provedor} />
                   <select value={projeto.equipe[papel] ?? ""} onChange={(e) => mudar({ equipe: { ...projeto.equipe, [papel]: e.target.value || undefined } })}>
-                    {opcional ? <option value="">{papel === "revisor" ? "Sem revisão" : "Mesma da animação"}</option> : !conta && <option value="">Escolha uma conta</option>}
+                    {vazio ? <option value="">{vazio}</option> : !conta && <option value="">Escolha uma conta</option>}
                     {logadas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                   </select>
                 </label>
               );
             })}
-            <label className="campo-linha">
-              <Layers size={24} aria-hidden="true" />
-              <span className="papel">Motor</span>
-              <select defaultValue="remotion"><option value="remotion">Remotion</option></select>
-            </label>
           </div>
         </aside>
       </main>

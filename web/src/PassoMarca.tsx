@@ -54,7 +54,7 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo }: { es
   return (
     <>
       <style>{fontesCss}</style>
-      <main className="dividido" style={{ gridTemplateColumns: "minmax(0, 1.05fr) minmax(380px, 1fr)" }}>
+      <main className="dividido com-previa">
         <section className="coluna" aria-labelledby="t-marca">
           <h1 className="titulo" id="t-marca">Identidade da marca</h1>
           <p className="sub">Defina os ativos da marca que vão guiar o estilo, o roteiro e a produção.</p>
@@ -127,7 +127,7 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo }: { es
             <span><Eye size={26} aria-hidden="true" /> Prévia da marca</span>
             <span className="contorno mono" style={{ borderRadius: 10, fontSize: 15 }}><Smartphone size={18} aria-hidden="true" /> 9:16</span>
           </div>
-          <Previa estado={estado} projeto={projeto} ponte={ponte} controles="simples" />
+          <Previa estado={estado} projeto={projeto} ponte={ponte} />
         </section>
       </main>
       <div className="barra">

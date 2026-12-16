@@ -18,11 +18,14 @@ export interface ContaMotor {
 export interface PedidoPermissao {
   ferramenta: string; // ex.: "Bash", "shell", "apply_patch"
   resumo: string; // comando ou caminho, para ler antes de aprovar
+  comando?: string; // comando inteiro (o resumo pode vir cortado), para liberar sozinho as leituras dentro do projeto
+  pastaComando?: string;
   podeSempre: boolean; // o motor sabe lembrar "sempre neste projeto"
 }
 
 export interface RespostaPermissao {
   permitir: boolean;
+  motivo?: string; // dito à IA quando a recusa não veio do dono
   sempre?: boolean;
 }
 
@@ -43,6 +46,8 @@ export interface EventosTurno {
   ajudante?(pai: string, nome: string, entrada: unknown): void;
   /** O texto que a IA está escrevendo, inteiro até aqui. O bloco completo chega depois em texto(). */
   parcial?(texto: string): void;
+  /** Arquivo que a IA está escrevendo agora e o texto dele até aqui (antes de salvar). */
+  escrevendo?(arquivo: string, texto: string): void;
   pedirPermissao(p: PedidoPermissao, sinal: AbortSignal): Promise<RespostaPermissao>;
   limite(info: InfoLimite): void;
 }

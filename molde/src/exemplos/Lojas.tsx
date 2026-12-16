@@ -4,8 +4,8 @@ import { ThreeCanvas } from '@remotion/three';
 import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { Ambiente, bloco } from './Celular';
-import { C, MONO, MARCA, PESADA, LEVE, mola } from './tema';
-import { Digita, Grade, Letras, Mascara } from './ui';
+import { C, MONO, MARCA, PESADA, LEVE, mola } from '../tema';
+import { Digita, Grade, Letras, Mascara } from '../ui';
 
 // Vetores oficiais (public/lojas/appstore-icon.svg e play-logo.svg), modelados em 3D.
 const A_DA_APP_STORE =

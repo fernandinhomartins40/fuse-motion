@@ -1,45 +1,25 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Composition, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import './fontes';
-import { Abertura, Bolha, Cartao, Fecho, Palavras } from './cenas';
-import { Lojas } from './Lojas';
-import { Celular } from './Celular';
-import { Liquido } from './Liquido';
+import { Camada } from './camada';
+import { CAPITULOS } from './cenas';
 import narracao from './narracao.json';
 import { C, FPS } from './tema';
-import { Glitch, Grao, Hud } from './ui';
+import { duracao, ENTRA_FALA, type Efeito } from './tempos';
 
-// Cada capítulo dura o mínimo do desenho ou a sua fala (roteiro.json) mais uma folga, o que for maior.
-const CAPITULOS: [React.FC, string, number][] = [
-  [Abertura, 'Abertura', 90],
-  [Palavras, 'O que é', 120],
-  [Liquido, 'Tempo real', 120],
-  [Celular, 'O app', 210],
-  [Cartao, 'Na prática', 120],
-  [Lojas, 'Baixe', 100],
-  [Fecho, 'Fecho', 90],
-];
-const ENTRA_FALA = 4; // quadros depois do corte
-const FOLGA = 12;
-const DUR = CAPITULOS.map(([, , minimo], i) => Math.max(minimo, Math.ceil((narracao.segundos[i] ?? 0) * FPS) + ENTRA_FALA + FOLGA));
+// Junta as cenas de src/cenas, a camada por cima, a trilha, as falas e os sons. Não precisa mudar a cada vídeo.
+const DUR = CAPITULOS.map((c, i) => duracao(i, c.minimo));
 DUR[DUR.length - 1] += 20; // o fecho fica na tela depois do site
 const INICIO = DUR.map((_, i) => DUR.slice(0, i).reduce((a, b) => a + b, 0));
 export const TOTAL = INICIO[INICIO.length - 1] + DUR[DUR.length - 1];
-const CLARO: [number, number] = [INICIO[1] + 60, INICIO[1] + 90]; // batida de fundo branco: moldura escura
-// Lidos pela tela do estúdio (previa.tsx): nome, início e duração de cada capítulo, e os quadros dos efeitos.
-export const CENAS = CAPITULOS.map(([, nome], i) => ({ nome, inicio: INICIO[i], dur: DUR[i] }));
-const FALAS = narracao.segundos.map((s, i) => [INICIO[i] + ENTRA_FALA, INICIO[i] + ENTRA_FALA + Math.ceil(s * FPS)]);
+// Lidos pela tela do estúdio (previa.tsx): nome, início e duração de cada cena, e os quadros dos efeitos.
+export const CENAS = CAPITULOS.map((c, i) => ({ nome: c.nome, inicio: INICIO[i], dur: DUR[i] }));
+const FALAS = narracao.segundos.slice(0, CAPITULOS.length).map((s, i) => [INICIO[i] + ENTRA_FALA, INICIO[i] + ENTRA_FALA + Math.ceil(s * FPS)]);
 
-// Efeitos: [quadro, arquivo, volume]
-const SFX: [number, string, number][] = [
-  ...INICIO.slice(1).map((q) => [q - 3, 'sfx-whoosh.wav', 0.45] as [number, string, number]),
-  ...[0, 1, 2, 3, 4, 5].map((i) => [INICIO[3] + 40 + i * 6, 'sfx-pop.wav', 0.35] as [number, string, number]),
-  [INICIO[4] + 82, 'sfx-ding.wav', 0.5],
-  [INICIO[5] + 12, 'sfx-pop.wav', 0.4],
-  [INICIO[5] + 18, 'sfx-pop.wav', 0.4],
-  [INICIO[6] + 26, 'sfx-ding.wav', 0.35],
+const SFX: Efeito[] = [
+  ...INICIO.slice(1).map((q): Efeito => [q - 3, 'sfx-whoosh.wav', 0.45]),
+  ...CAPITULOS.flatMap((c, i) => (c.efeitos ?? []).map(([q, arq, v]): Efeito => [INICIO[i] + q, arq, v])),
 ];
-
 export const EFEITOS = SFX.map(([q]) => q);
 
 const volumeTrilha = (f: number) => {
@@ -51,21 +31,14 @@ const volumeTrilha = (f: number) => {
 
 export const Video: React.FC = () => {
   const f = useCurrentFrame();
-  const cap = INICIO.filter((q) => f >= q).length - 1;
   return (
     <AbsoluteFill style={{ background: C.noite }}>
-      {CAPITULOS.map(([Cena], i) => (
+      {CAPITULOS.map(({ default: Cena }, i) => (
         <Sequence key={i} from={INICIO[i]} durationInFrames={DUR[i]}>
           <Cena />
         </Sequence>
       ))}
-      <Sequence from={INICIO[1] - 22} durationInFrames={26}>
-        <Bolha />
-      </Sequence>
-      <Glitch f={f} cortes={INICIO.slice(2)} />
-      <Grao f={f} />
-      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.22) 100%)' }} />
-      <Hud f={f} total={TOTAL} claro={f >= CLARO[0] && f < CLARO[1]} capitulo={cap} nome={CAPITULOS[cap][1]} capitulos={CAPITULOS.length - 1} />
+      <Camada f={f} total={TOTAL} atual={Math.max(0, INICIO.filter((q) => f >= q).length - 1)} cenas={CENAS} />
       <Audio src={staticFile('audio/trilha.wav')} volume={volumeTrilha} />
       {narracao.temVoz && FALAS.map(([de], i) => (
         <Sequence key={`fala${i}`} from={de}>

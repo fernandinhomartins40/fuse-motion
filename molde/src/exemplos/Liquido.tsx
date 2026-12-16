@@ -2,8 +2,8 @@ import React, { useMemo } from 'react';
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 import { ThreeCanvas } from '@remotion/three';
 import * as THREE from 'three';
-import { C, MONO, NOME, PESADA, mola } from './tema';
-import { Digita, Estrela } from './ui';
+import { C, MONO, NOME, PESADA, mola } from '../tema';
+import { Digita, Estrela } from '../ui';
 
 // Gotas de vidro líquido: SDF com união suave, marcha de raio, reflexo de estúdio e iridescência em tons de azul.
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';

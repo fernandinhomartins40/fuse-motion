@@ -26,8 +26,7 @@
     /* topo */
     header { position: sticky; top: 0; z-index: 5; border-bottom: 1px solid #16181a; background: rgba(7, 8, 9, .82); backdrop-filter: blur(14px); }
     header .largura { display: flex; align-items: center; gap: 32px; height: 72px; }
-    .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; font: italic 800 25px Inter, sans-serif; letter-spacing: -.04em; }
-    .logo svg { width: 34px; }
+    .logo { display: flex; }
     nav { display: flex; gap: 30px; margin-left: auto; font-weight: 500; font-size: 15px; }
     nav a { text-decoration: none; color: var(--texto2); }
     nav a:hover { color: var(--texto); }
@@ -133,13 +132,12 @@
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="marca" viewBox="0 0 51 35"><path fill="#C6FF00" d="M16 2h33l-7 12H9z M9 18h22l-7 15H2z" /></symbol>
     <symbol id="baixar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></symbol>
   </svg>
 
   <header>
     <div class="largura">
-      <a class="logo" href="#"><svg viewBox="0 0 51 35" aria-hidden="true"><use href="#marca" /></svg>Fusemotion</a>
+      <a class="logo" href="#"><img src="img/logo.png" alt="Fusemotion" width="191" height="28" /></a>
       <nav aria-label="Seções">
         <a href="#como-funciona">Como funciona</a>
         <a href="#estilos">Estilos</a>
@@ -193,7 +191,7 @@
               <span class="num">03 Roteiro e voz</span>
               <h3>Escreva, ou peça para a IA escrever.</h3>
               <p>Cada fala vira uma cena. Escolha a voz comercial e qual IA cuida do roteiro, da animação e da revisão.</p>
-              <ul><li>Narração com ElevenLabs ou OpenAI</li><li>Claude Code e Codex trabalhando juntos</li></ul>
+              <ul><li>Narração com ElevenLabs ou OpenAI</li><li>Claude e ChatGPT trabalhando juntos</li></ul>
             </div>
             <img src="img/roteiro.webp" width="1920" height="1201" loading="lazy" alt="Passo Roteiro e voz: lista de cenas, narração e equipe de IA" />
           </article>
@@ -235,7 +233,7 @@
           </div>
           <div class="recurso aparece">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8" /><rect x="4" y="8" width="16" height="12" rx="2" /><path d="M2 14h2M20 14h2M15 13v2M9 13v2" /></svg>
-            <h3>Suas contas de IA</h3><p>Usa o Claude Code e o Codex que você já assina. Você escolhe qual conta faz cada tarefa.</p>
+            <h3>Suas contas de IA</h3><p>Entre com a assinatura do Claude ou do ChatGPT que você já tem, direto no app. Você escolhe qual conta faz cada tarefa.</p>
           </div>
           <div class="recurso aparece">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" /></svg>
@@ -267,7 +265,7 @@
             <div><dt>Sistema</dt><dd>Windows 10 ou 11, 64 bits</dd></div>
             <div><dt>Memória</dt><dd>8 GB (16 GB recomendado)</dd></div>
             <div><dt>Espaço</dt><dd>3 GB livres</dd></div>
-            <div><dt>IA</dt><dd>Conta do Claude Code ou do Codex</dd></div>
+            <div><dt>IA</dt><dd>Assinatura do Claude ou do ChatGPT</dd></div>
           </dl>
         </div>
         <div class="plano aparece">
@@ -291,7 +289,7 @@
         <span class="rotulo">Perguntas</span>
         <h2>Antes de baixar.</h2>
         <details><summary>Onde o vídeo é renderizado?</summary><p>No seu computador. O Fusemotion usa o Remotion, que já vem no instalador, para gerar o MP4. Nada é enviado para um servidor nosso.</p></details>
-        <details><summary>Preciso pagar a IA à parte?</summary><p>Sim. O Fusemotion usa a sua conta do Claude Code ou do Codex para escrever e revisar as animações, e a sua chave da ElevenLabs ou da OpenAI se você quiser narração.</p></details>
+        <details><summary>Preciso pagar a IA à parte?</summary><p>Sim. O Fusemotion usa a sua assinatura do Claude ou do ChatGPT para escrever e revisar as animações, e a sua chave da ElevenLabs ou da OpenAI se você quiser narração.</p></details>
         <details><summary>Preciso de internet?</summary><p>Para entrar na licença e para a IA trabalhar, sim. Para abrir os projetos e renderizar, o app funciona até 14 dias sem conexão.</p></details>
         <details><summary>Posso usar em mais de um computador?</summary><p>Sim, em até 2 ao mesmo tempo. Para trocar de computador, saia da licença em Configurações no computador antigo.</p></details>
         <details><summary>Funciona no Mac?</summary><p>Por enquanto só no Windows 10 e 11.</p></details>

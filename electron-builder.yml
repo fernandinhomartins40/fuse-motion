@@ -22,7 +22,8 @@ extraResources:
   # Entrada própria: o electron-builder ignora em silêncio o node_modules dentro de uma pasta copiada.
   - from: oficina/node_modules
     to: oficina/node_modules
-    filter: ["**/*"]
+    # Só o que o PC do cliente usa: cada arquivo a menos é instalação mais rápida.
+    filter: ["**/*", "!**/*.{map,md,markdown}"]
 # Binários nativos, o claude.exe do SDK e o codex.exe precisam existir fora do asar para serem executados.
 asarUnpack:
   - node_modules/@anthropic-ai/**
@@ -40,6 +41,9 @@ win:
   icon: build/icon.ico
 nsis:
   oneClick: false
+  # Zip direto na pasta final: o padrão (7z) extrai milhares de arquivos numa pasta temporária e depois copia tudo de novo.
+  differentialPackage: false
+  useZip: true
   perMachine: false
   allowElevation: false
   allowToChangeInstallationDirectory: true

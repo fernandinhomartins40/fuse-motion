@@ -1,238 +1,285 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, Code, Film, FolderOpen, Layers, ListFilter, Mic, Music, Radio, Square, Video, AudioLines, X } from "lucide-react";
-import { api, arquivoPublico, type Agente, type Estado, type Evento, type Projeto } from "./api";
-import { Onda } from "./Onda";
-import { mmssQ, Previa, usePrevia } from "./Previa";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, Check, ChevronDown, ChevronUp, Code, FolderOpen, LoaderCircle, Radio, Square, Video, X } from "lucide-react";
+import { api, type Agente, type Estado, type Evento, type Projeto } from "./api";
+import { IconeIa } from "./IconeIa";
+import { LinhaDoTempo } from "./LinhaDoTempo";
+import { Previa, usePrevia } from "./Previa";
 
 type Status = "aguardando" | "trabalhando" | "feito" | "erro";
-type Etapa = { status: Status; frase: string };
-// Quanto cada etapa pesa no percentual do painel "Estúdio ao vivo".
-const PESO: Record<Exclude<Agente, "roteiro">, number> = { voz: 15, autor: 55, revisor: 15, render: 15 };
+type CenaViva = { pronta: boolean; ativa: boolean };
+type Item = Extract<Evento, { tipo: "mensagem" | "etapa" | "log" }>;
+// "ia" acompanha o que a IA está fazendo; número = o dono escolheu ver esta cena.
+type Vista = "ia" | "video" | number;
 
-/** Passo 4: cenas, prévia, o trabalho dos agentes ao vivo e a linha do tempo. */
-export function Estudio({ estado, projeto, recarregar }: { estado: Estado; projeto: Projeto; recarregar: () => void }) {
+const NOME: Record<Agente, string> = { roteiro: "Roteiro", voz: "Narração", autor: "Animação", revisor: "Revisão", render: "Vídeo final" };
+// Quanto cada etapa pesa no percentual.
+const PESO = { voz: 10, autor: 60, revisor: 15, render: 15 } as const;
+const CONTINUAR = "Continue de onde parou: termine as cenas que ainda estão em rascunho.";
+/** A IA escreve em Markdown: tira só as marcas, o resto fica como texto. */
+const limpo = (t: string) => t.replace(/\*\*|`/g, "").trim();
+
+/** Passo 4: a prévia do que a IA está criando e a conversa com ela. A linha do tempo abre por um botão. */
+export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: Estado; projeto: Projeto; recarregar: () => void; abrirContas: () => void }) {
   const ponte = usePrevia();
   const { info, quadro, ir } = ponte;
-  const pronto = !!projeto.video;
-  const [etapas, setEtapas] = useState<Record<Agente, Etapa>>({
-    roteiro: { status: "feito", frase: "" },
-    voz: { status: projeto.segundos.length ? "feito" : "aguardando", frase: "" },
-    autor: { status: pronto ? "feito" : "aguardando", frase: "" },
-    revisor: { status: pronto ? "feito" : "aguardando", frase: projeto.equipe.revisor ? "" : "Sem revisão" },
-    render: { status: pronto ? "feito" : "aguardando", frase: "" },
-  });
-  const [log, setLog] = useState<{ agente: Agente; texto: string }[]>([]);
-  const [arquivos, setArquivos] = useState<string[]>([]);
-  const [arquivo, setArquivo] = useState<string>();
+  const [etapas, setEtapas] = useState<Partial<Record<Agente, { status: Status; frase: string }>>>({});
+  const [cenas, setCenas] = useState<CenaViva[]>(projeto.cenas.map((pronta) => ({ pronta, ativa: false })));
+  const [itens, setItens] = useState<Item[]>([]);
+  const [parcial, setParcial] = useState("");
+  const [codigo, setCodigo] = useState<{ arquivo: string; texto: string }>();
   const [pedidos, setPedidos] = useState<Extract<Evento, { tipo: "permissao" }>[]>([]);
   const [render, setRender] = useState<{ quadro: number; total: number }>();
   const [ocupado, setOcupado] = useState(projeto.trabalhando);
-  const [fim, setFim] = useState<{ ok: boolean; erro?: string }>();
-  const [verCodigo, setVerCodigo] = useState(false);
-  const [ajuste, setAjuste] = useState("");
+  const [falha, setFalha] = useState("");
+  const [vista, setVista] = useState<Vista>("ia");
+  const [linha, setLinha] = useState(false);
+  const [detalhes, setDetalhes] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [cenaDoPedido, setCenaDoPedido] = useState<number>();
   const [erro, setErro] = useState("");
+  const rolagem = useRef<HTMLDivElement>(null);
+  const noFim = useRef(true);
 
   useEffect(() => {
+    let aoVivo = false;
     const fonte = new EventSource(`/api/projetos/${projeto.id}/eventos`);
+    // A cada conexão o servidor repete a conversa inteira.
+    fonte.onopen = () => {
+      aoVivo = false;
+      setItens([]);
+      setPedidos([]);
+    };
     fonte.onmessage = (m) => {
       const e = JSON.parse(m.data) as Evento;
-      if (e.tipo === "etapa") {
-        setEtapas((a) => ({ ...a, [e.agente]: { status: e.status, frase: e.frase } }));
-        if (e.status === "trabalhando") {
-          setOcupado(true);
-          setFim(undefined);
-          if (e.agente === "voz") setEtapas((a) => ({ ...a, autor: { status: "aguardando", frase: "" }, revisor: { status: "aguardando", frase: "" }, render: { status: "aguardando", frase: "" } }));
-          if (e.agente === "autor") setArquivos([]);
-          if (e.agente === "render") setRender(undefined);
-        } else setArquivo(undefined);
-      } else if (e.tipo === "log") setLog((l) => [...l.slice(-300), { agente: e.agente, texto: e.texto }]);
-      else if (e.tipo === "arquivo") {
-        setArquivo(e.arquivo);
-        setArquivos((a) => (a.includes(e.arquivo) ? a : [...a, e.arquivo]));
-      } else if (e.tipo === "permissao") setPedidos((p) => [...p, e]);
+      if (e.tipo === "mensagem" || e.tipo === "etapa" || e.tipo === "log") setItens((l) => [...l.slice(-600), e]);
+      if (e.tipo === "mensagem") setParcial("");
+      else if (e.tipo === "parcial") setParcial(e.texto);
+      else if (e.tipo === "codigo") setCodigo(e);
+      else if (e.tipo === "cena") setCenas((l) => l.map((c, i) => (i + 1 === e.n ? { pronta: e.pronta, ativa: e.ativa } : e.ativa ? { ...c, ativa: false } : c)));
+      else if (e.tipo === "permissao") setPedidos((p) => [...p, e]);
       else if (e.tipo === "permissaoRespondida") setPedidos((p) => p.filter((x) => x.id !== e.id));
       else if (e.tipo === "render") setRender({ quadro: e.quadro, total: e.total });
-      else if (e.tipo === "fim") {
+      else if (e.tipo === "etapa") {
+        setEtapas((a) => ({ ...(e.agente === "voz" && e.status === "trabalhando" ? {} : a), [e.agente]: { status: e.status, frase: e.frase } }));
+        setCodigo(undefined);
+        setParcial("");
+        if (e.status === "trabalhando") {
+          setOcupado(true);
+          setFalha("");
+          setRender(undefined);
+          if (e.agente === "voz") setCenas(projeto.roteiro.falas.map(() => ({ pronta: false, ativa: false })));
+        }
+      } else if (e.tipo === "aoVivo") {
+        aoVivo = true;
+        setOcupado(e.trabalhando);
+      } else if (e.tipo === "fim") {
         setOcupado(false);
-        setFim(e);
-        setArquivo(undefined);
-        recarregar();
+        setPedidos([]);
+        setFalha(e.ok ? "" : e.erro ?? "A IA parou.");
+        setCenas((l) => l.map((c) => ({ ...c, ativa: false })));
+        if (aoVivo) {
+          setVista("ia");
+          recarregar();
+        }
       }
     };
     return () => fonte.close();
   }, [projeto.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (noFim.current) rolagem.current?.scrollTo({ top: rolagem.current.scrollHeight });
+  }, [itens, parcial, codigo, ocupado]);
+
   const agir = async (caminho: string, corpo?: unknown) => {
     try {
       setErro("");
       await api(`/projetos/${projeto.id}/${caminho}`, "POST", corpo ?? {});
+      return true;
     } catch (e) {
       setErro((e as Error).message);
+      return false;
+    }
+  };
+  const enviar = async () => {
+    const t = texto.trim();
+    if (!t) return;
+    noFim.current = true;
+    if (await agir("gerar", { ajuste: cenaDoPedido ? `Na cena ${cenaDoPedido}: ${t}` : t })) {
+      setTexto("");
+      setCenaDoPedido(undefined);
     }
   };
 
-  const fps = info?.fps ?? 30;
-  const total = info?.total ?? 1;
-  const cenas = info?.cenas ?? [];
-  const atual = cenas.findIndex((c) => quadro >= c.inicio && quadro < c.inicio + c.dur);
-  const miniatura = (i: number) => (projeto.telas.length ? arquivoPublico(estado, projeto, `telas/${projeto.telas[i % projeto.telas.length]}`) : undefined);
-  const segTotal = total / fps;
+  const trabalhando = (Object.keys(etapas) as Agente[]).find((a) => etapas[a]?.status === "trabalhando");
+  const ativa = cenas.findIndex((c) => c.ativa) + 1 || undefined;
+  const prontas = cenas.filter((c) => c.pronta).length;
+  const gerado = cenas.length > 0 || !!projeto.video || itens.length > 0;
+  const incompleto = cenas.length > 0 && prontas < cenas.length;
 
-  // Percentual: etapas feitas valem o peso inteiro; a animação avança pelos arquivos salvos e o render pelos quadros.
-  const percentual = Math.round(
+  // O que a prévia mostra: a cena em criação, a que o dono escolheu ou o vídeo inteiro.
+  const criando = ocupado && trabalhando !== "render" && trabalhando !== "roteiro";
+  // Antes do primeiro arquivo a IA já trabalha na cena 1.
+  const daIa = ativa ?? (trabalhando === "autor" && cenas.length > 0 && !prontas ? 1 : undefined);
+  const cena = typeof vista === "number" ? vista : vista === "ia" && criando ? daIa : undefined;
+  const esperando = vista === "ia" && criando && !daIa && cenas.length > 0 && !prontas;
+  const semVersao = cena !== undefined && !cenas[cena - 1]?.pronta;
+  const frente = esperando || semVersao ? (
+    <Criando projeto={projeto} cena={cena} codigo={semVersao && cena === daIa ? codigo?.texto : undefined}
+      titulo={cena ? (cena === daIa ? `Criando a cena ${cena}` : `Cena ${cena} na fila`) : trabalhando === "voz" ? etapas.voz?.frase ?? "" : "Preparando as cenas…"} />
+  ) : undefined;
+  const inteiro = !cena && !frente;
+
+  const percentual = trabalhando === "render" ? Math.round(render ? (render.quadro / render.total) * 100 : 0) : Math.round(
     (Object.keys(PESO) as (keyof typeof PESO)[]).reduce((soma, a) => {
-      const s = etapas[a].status;
-      if (s === "feito" || (a === "revisor" && !projeto.equipe.revisor && etapas.autor.status === "feito")) return soma + PESO[a];
+      const s = etapas[a]?.status;
+      if (s === "feito" || (a === "revisor" && !projeto.equipe.revisor && etapas.autor?.status === "feito")) return soma + PESO[a];
       if (s !== "trabalhando") return soma;
-      if (a === "autor") return soma + PESO.autor * Math.min(0.9, arquivos.length / 8);
-      if (a === "render" && render) return soma + (PESO.render * render.quadro) / render.total;
-      return soma + PESO[a] * 0.3;
+      const parte = a === "autor" ? prontas / Math.max(1, cenas.length) : a === "render" && render ? render.quadro / render.total : 0.3;
+      return soma + PESO[a] * Math.min(0.95, parte);
     }, 0),
   );
 
-  const passos: { titulo: string; detalhe: string; status: Status }[] = [
-    { titulo: "Roteiro pronto", detalhe: `${projeto.roteiro.falas.length} ${projeto.roteiro.falas.length === 1 ? "fala" : "falas"} · ${mmssQ(total, fps)}`, status: "feito" },
-    { titulo: etapas.voz.status === "feito" ? "Narração pronta" : "Narração", detalhe: etapas.voz.frase || (projeto.voz.provedor === "nenhuma" ? "Sem narração" : "Voz em PT-BR"), status: etapas.voz.status },
-    {
-      titulo: etapas.autor.status === "trabalhando" ? `Animando${arquivo ? ` ${arquivo}` : "…"}` : "Animação",
-      detalhe: etapas.autor.status === "trabalhando" ? `${arquivos.length} arquivo${arquivos.length === 1 ? "" : "s"} prontos · prévia atualiza sozinha` : etapas.autor.frase || "Movimento e transições",
-      status: etapas.autor.status,
-    },
-    { titulo: "Revisão", detalhe: etapas.revisor.frase || "Ajustes e consistência", status: etapas.revisor.status },
-    { titulo: "Renderização", detalhe: render && etapas.render.status === "trabalhando" ? `Quadro ${render.quadro} de ${render.total}` : etapas.render.frase || "Exportação final em alta qualidade", status: etapas.render.status },
-  ];
-
-  const regua = useMemo(() => {
-    const passo = segTotal > 60 ? 10 : 5;
-    return Array.from({ length: Math.floor(segTotal / passo) + 1 }, (_, i) => i * passo);
-  }, [segTotal]);
-  const clicarNaTrilha = (e: React.MouseEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    ir(((e.clientX - r.left) / r.width) * total);
+  const nomeCena = (i: number) => {
+    const n = info?.cenas.length === cenas.length || !cenas.length ? info?.cenas[i]?.nome : undefined;
+    return n ?? projeto.roteiro.falas[i] ?? `Cena ${i + 1}`;
   };
-  const pct = (q: number) => `${(q / total) * 100}%`;
-  const ENTRA_FALA = 4; // quadros depois do corte, como em molde/src/Video.tsx
+  const lista = cenas.length ? cenas : (info?.cenas ?? []).map(() => ({ pronta: true, ativa: false }));
+  const tocandoCena = inteiro && info ? info.cenas.findIndex((c) => quadro >= c.inicio && quadro < c.inicio + c.dur) + 1 : cena;
+  const escolher = (n: number) => {
+    setCenaDoPedido(n);
+    if (cenas.length && (ocupado || !inteiro || !cenas[n - 1].pronta)) setVista(n);
+    else if (info?.cenas[n - 1]) ir(info.cenas[n - 1].inicio);
+  };
+
+  const ultimaEtapa = itens.findLastIndex((i) => i.tipo === "etapa" && i.status === "trabalhando");
+  const contaDe = (a: Agente | "dono") => (a === "roteiro" || a === "autor" || a === "revisor" ? estado.contas.find((c) => c.id === (projeto.equipe[a] ?? projeto.equipe.autor)) : undefined);
 
   return (
-    <>
-      <main className="estudio">
-        <section className="cartao" aria-label="Cenas">
-          <div className="cab-painel"><span>Cenas ({cenas.length})</span><ListFilter size={20} aria-hidden="true" color="var(--texto2)" /></div>
-          <div className="lista-cenas">
-            {cenas.map((c, i) => (
-              <button key={i} className="item-cena" aria-current={i === atual} onClick={() => ir(c.inicio)}>
-                <span className="n">{String(i + 1).padStart(2, "0")}</span>
-                <span className="mini" style={{ background: `linear-gradient(135deg, ${projeto.marca.cores.principal}, ${projeto.marca.cores.escura})` }}>{miniatura(i) && <img src={miniatura(i)} alt="" />}</span>
-                <span style={{ minWidth: 0 }}>
-                  <b>{c.nome.charAt(0).toUpperCase() + c.nome.slice(1).toLowerCase()}</b>
-                  <small>{mmssQ(c.inicio, fps)} - {mmssQ(c.inicio + c.dur, fps)}</small>
-                </span>
+    <main className="estudio">
+      <section className="cartao palco-estudio" aria-label="Prévia">
+        <div className="barra-previa">
+          <span className="o-que-e">{criando && !inteiro ? <Radio size={18} color="var(--lima)" aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
+            <b>{cena ? `Cena ${cena}` : inteiro ? (gerado ? "Vídeo inteiro" : "Exemplo do estilo") : "Ao vivo"}</b>
+            {cena && <small>{cena === daIa ? (semVersao ? "criando agora" : "a IA está nesta cena") : semVersao ? "na fila" : nomeCena(cena - 1)}</small>}
+          </span>
+          {(criando || typeof vista === "number") && (
+            <span className="segmentos" role="group" aria-label="O que ver">
+              {criando && <button aria-pressed={vista === "ia"} onClick={() => setVista("ia")}>Ao vivo</button>}
+              <button aria-pressed={vista === "video" || (inteiro && !criando)} onClick={() => setVista("video")}>Vídeo inteiro</button>
+            </span>
+          )}
+          {!ocupado && gerado && !incompleto && (
+            <span className="botoes">
+              {projeto.video && <button className="contorno" onClick={() => agir("abrir-pasta")}><FolderOpen size={16} /> Abrir MP4</button>}
+              <button className={projeto.video ? "contorno" : "lima pequeno"} onClick={() => agir("render")}>{projeto.video ? "Exportar de novo" : "Exportar MP4"}</button>
+            </span>
+          )}
+        </div>
+        <div className="miolo-previa">
+          <nav className="trilho-cenas" aria-label="Cenas">
+            {lista.map((c, i) => (
+              <button key={i} aria-current={tocandoCena === i + 1} title={nomeCena(i)} onClick={() => escolher(i + 1)}>
+                <span className={`sinal ${c.ativa ? "trabalhando" : c.pronta ? "feito" : ""}`}>{c.pronta && !c.ativa ? <Check size={12} strokeWidth={3.5} /> : null}</span>
+                <span className="n">{i + 1}</span>
+                <span className="nome">{nomeCena(i)}</span>
               </button>
             ))}
-            {!cenas.length && <p className="sub" style={{ padding: 10 }}>As cenas aparecem quando a prévia carregar.</p>}
+          </nav>
+          <div className="centro-previa">
+            <Previa estado={estado} projeto={projeto} ponte={ponte} cena={cena} frente={frente}
+              acoes={inteiro && <button className="link" aria-expanded={linha} onClick={() => setLinha(!linha)}>Linha do tempo {linha ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>} />
           </div>
-        </section>
+        </div>
+        {linha && inteiro && info && <LinhaDoTempo estado={estado} projeto={projeto} info={info} quadro={quadro} ir={ir} />}
+      </section>
 
-        <section className="cartao palco pontilhado" aria-label="Prévia">
-          <Previa estado={estado} projeto={projeto} ponte={ponte} controles="estudio">
-            {arquivo && <div className="desenho"><span>{arquivo}</span></div>}
-          </Previa>
-        </section>
+      <section className="cartao chat" aria-label="Conversa com a IA">
+        <div className="chat-cab">
+          <div>
+            <b>{ocupado ? (trabalhando ? etapas[trabalhando]?.frase || "Trabalhando…" : "Trabalhando…") : falha ? "Parou antes do fim" : gerado ? "Conversa com a IA" : "Pronto para criar"}</b>
+            {ocupado && <span className="pct">{percentual}%</span>}
+            {ocupado ? <button className="contorno" onClick={() => agir("parar")}><Square size={12} fill="currentColor" /> Parar</button>
+              : itens.length > 0 && <button className="icone-btn" aria-pressed={detalhes} aria-label="Detalhes do trabalho" title="Detalhes do trabalho" onClick={() => setDetalhes(!detalhes)}><Code size={18} /></button>}
+          </div>
+          {ocupado && <div className="progresso" role="progressbar" aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso do vídeo"><i style={{ width: `${percentual}%` }} /></div>}
+        </div>
 
-        <section className="cartao" aria-label="Estúdio ao vivo">
-          <div className="cab-painel"><span><Radio size={22} aria-hidden="true" /> Estúdio ao vivo</span></div>
-          <div className="ao-vivo">
-            {pedidos.map((p) => (
-              <div key={p.id} role="alertdialog" aria-label="Pedido de permissão" className="pedido-permissao">
-                <b>{p.agente === "revisor" ? "A revisão" : p.agente === "roteiro" ? "O roteirista" : "A animação"} quer usar {p.ferramenta}</b>
-                <code>{p.resumo}</code>
-                <div className="botoes">
-                  <button className="contorno" onClick={() => agir(`permissao/${p.id}`, { permitir: false })}>Negar</button>
-                  <button className="contorno" onClick={() => agir(`permissao/${p.id}`, { permitir: true, todos: true })}>Permitir tudo</button>
-                  <button className="lima pequeno" onClick={() => agir(`permissao/${p.id}`, { permitir: true })}>Permitir</button>
-                </div>
-              </div>
-            ))}
-            <div className="percentual">
-              <b>{percentual}%</b>
-              {ocupado && <button className="contorno" onClick={() => agir("parar")}><Square size={14} fill="currentColor" /> Parar</button>}
+        <div className="chat-miolo" ref={rolagem} aria-live="polite" onScroll={(e) => { const r = e.currentTarget; noFim.current = r.scrollHeight - r.scrollTop - r.clientHeight < 60; }}>
+          {!gerado && !ocupado && (
+            <div className="chat-vazio">
+              <p>A IA vai criar {projeto.roteiro.falas.length} {projeto.roteiro.falas.length === 1 ? "cena" : "cenas"} para {projeto.marca.nome || projeto.nome}. Cada tela aparece na prévia enquanto ela trabalha.</p>
+              {projeto.equipe.autor ? <button className="lima pequeno" onClick={() => agir("gerar")}>Gerar vídeo</button> : <button className="lima pequeno" onClick={abrirContas}>Escolher a IA</button>}
             </div>
-            <div className="progresso" role="progressbar" aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso do vídeo"><i style={{ width: `${percentual}%` }} /></div>
-            {verCodigo ? (
-              <div className="codigo" aria-live="polite">
-                {[...log].reverse().map((l, i) => <div key={i}><span>{l.agente}</span> {l.texto}</div>)}
-                {!log.length && <div>Nada ainda. O código aparece aqui enquanto a IA trabalha.</div>}
-              </div>
-            ) : (
-              <ol className="passos" aria-live="polite">
-                {passos.map((p) => (
-                  <li key={p.titulo + p.status}>
-                    <span className={`sinal ${p.status}`} aria-label={p.status}>{p.status === "feito" ? <Check size={16} strokeWidth={3} /> : p.status === "erro" ? <X size={14} strokeWidth={3} /> : null}</span>
-                    <span style={{ minWidth: 0 }}><b>{p.titulo}</b><small className={p.status === "erro" ? "erro" : undefined} title={p.detalhe}>{p.detalhe}</small></span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            <div className="alternar">
-              <span><Code size={22} aria-hidden="true" /> Código ao vivo</span>
-              <button className="chave" role="switch" aria-checked={verCodigo} aria-label="Código ao vivo" onClick={() => setVerCodigo(!verCodigo)} />
+          )}
+          {itens.map((e, i) => {
+            if (e.tipo === "log") return detalhes ? <code key={i}>{e.texto}</code> : null;
+            if (e.tipo === "etapa") {
+              if (e.status === "trabalhando" && !(ocupado && i === ultimaEtapa)) return null;
+              return <p key={i} className={`passo ${e.status}`}>{e.status === "feito" ? <Check size={15} strokeWidth={3} /> : e.status === "erro" ? <X size={15} strokeWidth={3} /> : <LoaderCircle size={15} className="girando" />}<span><b>{NOME[e.agente]}</b> {e.frase}</span></p>;
+            }
+            if (e.agente === "dono") return <div key={i} className="balao dono">{e.texto}{e.naFila && <small>Entra na fila desta geração</small>}</div>;
+            return <div key={i} className="balao"><small><IconeIa provedor={contaDe(e.agente)?.provedor} tamanho={14} /> {NOME[e.agente]}</small>{limpo(e.texto)}</div>;
+          })}
+          {ocupado && parcial && <div className="balao">{limpo(parcial)}</div>}
+          {ocupado && trabalhando === "render" && render && <p className="sub">Quadro {render.quadro} de {render.total}</p>}
+          {ocupado && codigo && (
+            <div className="escrevendo"><small><LoaderCircle size={13} className="girando" /> Escrevendo {codigo.arquivo}</small><pre>{codigo.texto.split("\n").slice(-7).join("\n")}</pre></div>
+          )}
+          {ocupado && !codigo && trabalhando !== "render" && <Agora key={itens.length} item={itens.at(-1)} />}
+          {!ocupado && falha && (
+            <div className="parou" role="alert">
+              <p>{falha}</p>
+              {/login|conta/i.test(falha) && <button className="contorno" onClick={abrirContas}>Contas e equipe</button>}
+              {cenas.length > 0 && incompleto && <button className="lima pequeno" onClick={() => agir("gerar", { ajuste: CONTINUAR })}>Continuar de onde parou</button>}
+              {!cenas.length && !projeto.video && <button className="lima pequeno" onClick={() => agir("gerar")}>Gerar de novo</button>}
             </div>
-            {fim && !fim.ok && <p className="erro" role="alert">{fim.erro}</p>}
-            {erro && <p className="erro" role="alert">{erro}</p>}
-            {!ocupado && (
-              <div className="acoes-render">
-                <button className="lima pequeno" style={{ flex: 1 }} onClick={() => agir("render")}><Video size={18} /> {pronto ? "Renderizar de novo" : "Renderizar MP4"}</button>
-                {pronto && <button className="contorno" style={{ height: 42, borderRadius: 10 }} onClick={() => agir("abrir-pasta")}><FolderOpen size={18} /> Abrir</button>}
-              </div>
-            )}
-          </div>
-        </section>
+          )}
+        </div>
 
-        <section className="cartao linha-do-tempo" aria-label="Linha do tempo">
-          <div className="rotulo" style={{ color: "var(--texto2)" }}>{mmssQ(quadro, fps)}</div>
-          <div className="regua" onClick={clicarNaTrilha}>
-            {regua.map((s) => <span key={s} style={{ left: `${(s / segTotal) * 100}%` }}>{mmssQ(s * fps, fps)}</span>)}
-            <i className="agulha" style={{ left: pct(quadro), height: 290 }} />
+        {pedidos.map((p) => (
+          <div key={p.id} role="alertdialog" aria-label="Pedido de permissão" className="pedido-permissao">
+            <b>A IA precisa da sua permissão para usar {p.ferramenta}</b>
+            <code>{p.resumo}</code>
+            <div className="botoes">
+              <button className="contorno" onClick={() => agir(`permissao/${p.id}`, { permitir: false })}>Negar</button>
+              <button className="contorno" onClick={() => agir(`permissao/${p.id}`, { permitir: true, todos: true })}>Permitir tudo</button>
+              <button className="lima pequeno" onClick={() => agir(`permissao/${p.id}`, { permitir: true })}>Permitir</button>
+            </div>
           </div>
-
-          <div className="rotulo"><Film size={20} aria-hidden="true" /> Vídeo</div>
-          <div className="trilha" onClick={clicarNaTrilha}>
-            {cenas.map((c, i) => (
-              <span key={i} className="bloco" title={c.nome} style={{ left: pct(c.inicio), width: pct(c.dur), backgroundImage: miniatura(i) ? `url("${miniatura(i)}")` : `linear-gradient(135deg, ${projeto.marca.cores.principal}, ${projeto.marca.cores.escura})` }} />
-            ))}
-          </div>
-
-          <div className="rotulo"><Mic size={20} aria-hidden="true" /> Narração</div>
-          <div className="trilha" onClick={clicarNaTrilha}>
-            {projeto.voz.provedor !== "nenhuma" && projeto.segundos.map((s, i) => cenas[i] && (
-              <Onda key={i} url={arquivoPublico(estado, projeto, `audio/falas/${i}.mp3`)} colunas={Math.max(8, Math.round(s * 6))} style={{ left: pct(cenas[i].inicio + ENTRA_FALA), width: pct(s * fps) }} />
-            ))}
-          </div>
-
-          <div className="rotulo"><Music size={20} aria-hidden="true" /> Música</div>
-          <div className="trilha" onClick={clicarNaTrilha}>
-            {info && <Onda url={arquivoPublico(estado, projeto, "audio/trilha.wav")} colunas={260} altura={0.6} ate={segTotal} style={{ left: 0, width: "100%" }} />}
-          </div>
-
-          <div className="rotulo"><AudioLines size={20} aria-hidden="true" /> SFX</div>
-          <div className="trilha" onClick={clicarNaTrilha}>
-            {(info?.efeitos ?? []).map((q, i) => <span key={i} className="efeito" style={{ left: pct(q) }} />)}
-          </div>
-        </section>
-      </main>
-      <div className="barra">
-        <form onSubmit={(e) => {
-          e.preventDefault();
-          const c = cenas[atual];
-          const texto = c ? `Na cena ${atual + 1} (${c.nome}, quadros ${c.inicio} a ${c.inicio + c.dur}): ${ajuste}` : ajuste;
-          agir("gerar", { ajuste: texto }).then(() => setAjuste(""));
-        }}>
-          <Layers size={24} aria-hidden="true" />
-          <label className="oculto" htmlFor="ajuste">Pedir ajuste na cena atual</label>
-          <input id="ajuste" value={ajuste} disabled={ocupado} onChange={(e) => setAjuste(e.target.value)} placeholder={ocupado ? "Aguarde a IA terminar para pedir outro ajuste" : `Peça um ajuste na cena atual${cenas[atual] ? ` (${String(atual + 1).padStart(2, "0")})` : ""}…`} />
+        ))}
+        {erro && <p className="erro chat-erro" role="alert">{erro}</p>}
+        <form className="chat-entrada" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
+          {cenaDoPedido && <button type="button" className="etiqueta" aria-label={`Tirar a cena ${cenaDoPedido} do pedido`} onClick={() => setCenaDoPedido(undefined)}>Cena {cenaDoPedido} <X size={13} /></button>}
+          <label className="oculto" htmlFor="pedido">Pedido para a IA</label>
+          <textarea id="pedido" rows={2} value={texto} disabled={!gerado} onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); } }}
+            placeholder={gerado ? "Peça uma mudança, ex.: deixe o fundo mais escuro" : "Gere o vídeo para conversar com a IA"} />
+          <button className="lima enviar" aria-label="Enviar pedido" disabled={!texto.trim()}><ArrowUp size={20} /></button>
         </form>
-        <button className="lima" disabled={ocupado || !ajuste.trim()} onClick={() => (document.getElementById("ajuste") as HTMLInputElement)?.form?.requestSubmit()}>Aplicar ajuste <ArrowRight size={22} /></button>
-      </div>
-    </>
+      </section>
+    </main>
+  );
+}
+
+/** O que a IA faz neste instante, pela última ação dela, e há quanto tempo. */
+function Agora({ item }: { item?: Item }) {
+  const [seg, setSeg] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSeg((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const texto = item?.tipo !== "log" ? "Pensando na próxima cena" : /write|edit|patch/i.test(item.texto.split(" · ")[0]) ? `Salvou ${item.arquivo}, seguindo` : /typescript\/bin\/tsc/.test(item.texto) ? "Conferindo o código" : item.arquivo ? `Lendo ${item.arquivo}` : "Lendo o projeto";
+  return <p className="passo"><LoaderCircle size={15} className="girando" /><span>{texto}… {seg > 4 && `${seg} s`}</span></p>;
+}
+
+/** Enquanto a cena não tem a primeira versão: a fala dela e o código sendo escrito, nas cores da marca. */
+function Criando({ projeto, cena, titulo, codigo }: { projeto: Projeto; cena?: number; titulo: string; codigo?: string }) {
+  const { cores } = projeto.marca;
+  return (
+    <div className="criando" style={{ background: `radial-gradient(circle at 50% 30%, ${cores.escura}, ${cores.fundo} 75%)` }}>
+      <span className="titulo-criando"><LoaderCircle size={16} className="girando" aria-hidden="true" /> {titulo}</span>
+      {cena && <p>{projeto.roteiro.falas[cena - 1]}</p>}
+      {codigo && <pre aria-hidden="true">{codigo}</pre>}
+    </div>
   );
 }

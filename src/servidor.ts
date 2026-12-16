@@ -4,9 +4,11 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 
 import { basename, join } from "node:path";
 import express from "express";
 import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves.js";
-import { contasDoPc, criarProjeto, ehAtalho, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { cenasDoProjeto } from "./cenas.js";
+import { criarProjeto, ehAtalho, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, usarAchada } from "./contas.js";
 import { ESTILOS, FONTES } from "./estilos.js";
-import { ajustarRoteiro, gerar, ouvir, parar, render, responderPermissao, trabalhando } from "./estudio.js";
+import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
 import { entrar, estadoLicenca, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
 import { hostLocal, origemLocal } from "./origem.js";
 import { VOZ_PADRAO } from "./voz.js";
@@ -94,6 +96,47 @@ app.use("/api", (_req, res, next) => {
   res.status(401).json({ erro: "Entre com a sua licença para continuar.", licenca: true });
 });
 
+// ---------- Contas de IA e equipe padrão ----------
+
+app.get("/api/contas", (_req, res) => {
+  const publica = ({ pasta: _, ...c }: ReturnType<typeof listarContas>[number]) => c;
+  res.json({ contas: listarContas().map(publica), achadas: contasAchadas().map(publica), equipe: equipePadrao(), login: loginAtual() });
+});
+// id = entrar de novo numa conta; provedor = conta nova.
+app.post("/api/contas/entrar", (req, res) => {
+  const provedor = req.body?.provedor === "codex" ? "codex" : "claude";
+  const ok = iniciarLogin(provedor, req.body?.id ? String(req.body.id) : undefined);
+  res.status(ok ? 200 : 404).json(ok ? { login: loginAtual() } : { erro: "Conta não encontrada." });
+});
+app.post("/api/contas/codigo", (req, res) => {
+  const codigo = String(req.body?.codigo ?? "").trim();
+  if (!/^[\w#~.-]{6,2000}$/.test(codigo)) return void res.status(400).json({ erro: "Cole o código inteiro que o navegador mostrou." });
+  enviarCodigo(codigo);
+  res.json({ ok: true });
+});
+app.post("/api/contas/cancelar", (_req, res) => {
+  cancelarLogin();
+  res.json({ ok: true });
+});
+app.post("/api/contas/usar", async (req, res) => {
+  const ok = await usarAchada(String(req.body?.id ?? ""));
+  res.status(ok ? 200 : 404).json(ok ? { ok } : { erro: "Conta não encontrada neste PC." });
+});
+app.put("/api/contas/:id", (req, res) => {
+  const nome = String(req.body?.nome ?? "").trim().slice(0, 40);
+  if (!nome) return void res.status(400).json({ erro: "Dê um nome à conta." });
+  renomearConta(req.params.id, nome);
+  res.json({ ok: true });
+});
+app.delete("/api/contas/:id", (req, res) => {
+  removerConta(req.params.id);
+  res.json({ ok: true });
+});
+app.put("/api/equipe", (req, res) => {
+  salvarEquipe(lerEquipe(req.body ?? {}));
+  res.json({ ok: true });
+});
+
 const projetoOu404 = (id: string, res: express.Response): Projeto | undefined => {
   const p = lerProjeto(id);
   if (!p) res.status(404).json({ erro: "Projeto não encontrado." });
@@ -109,7 +152,8 @@ app.get("/api/estado", (_req, res) => {
     oficina,
     erroOficina: oficina === "erro" ? erroOficina : undefined,
     previa: `http://127.0.0.1:${PORTA_PREVIA}`,
-    contas: contasDoPc().map(({ id, nome, provedor, logado }) => ({ id, nome, provedor, logado })),
+    contas: listarContas().map(({ pasta: _, ...c }) => c),
+    equipe: equipePadrao(),
     chaves: { elevenlabs: !!lerChave("elevenlabs"), openai: !!lerChave("openai") },
     vozPadrao: VOZ_PADRAO,
     estilos: ESTILOS,
@@ -121,25 +165,25 @@ app.get("/api/estado", (_req, res) => {
 app.post("/api/projetos", (req, res) => {
   const nome = String(req.body?.nome ?? "").trim().slice(0, 80);
   if (!nome) return void res.status(400).json({ erro: "Dê um nome ao vídeo." });
-  const contas = contasDoPc().filter((c) => c.logado);
   const p = criarProjeto(nome, {
     estilo: ESTILOS[0].id,
     marca: { nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa.", fontes: { titulos: "Anton", textos: "Inter" } },
     roteiro: { falas: [`Conheça ${nome}.`, "Tudo o que você precisa, na palma da sua mão.", `${nome}. Baixe agora.`], pronuncia: {}, pedido: "" },
     voz: { provedor: lerChave("elevenlabs") ? "elevenlabs" : "nenhuma", vozId: VOZ_PADRAO.elevenlabs },
-    equipe: {
-      roteiro: contas.find((c) => c.provedor === "claude")?.id,
-      autor: (contas.find((c) => c.provedor === "codex") ?? contas[0])?.id ?? "",
-      revisor: contas.find((c) => c.provedor === "claude")?.id,
-    },
+    equipe: equipePadrao(), // a que o dono definiu em Contas e equipe
   });
   res.json(p);
 });
 
 app.get("/api/projetos/:id", (req, res) => {
   const p = projetoOu404(req.params.id, res);
-  if (p) res.json({ ...p, telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca"), segundos: segundosDasFalas(p.id), trabalhando: trabalhando(p.id) });
+  if (p) res.json({ ...p, equipe: equipeDe(p), cenas: cenasDoProjeto(p.id), telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca"), segundos: segundosDasFalas(p.id), trabalhando: trabalhando(p.id) });
 });
+
+const lerEquipe = (e: Record<string, unknown>) => {
+  const opcional = (v: unknown) => (v ? String(v) : undefined);
+  return { roteiro: opcional(e.roteiro), autor: String(e.autor ?? ""), revisor: opcional(e.revisor) };
+};
 
 const cor = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
 app.put("/api/projetos/:id", (req, res) => {
@@ -161,8 +205,7 @@ app.put("/api/projetos/:id", (req, res) => {
     p.roteiro = { falas, pronuncia, pedido: String(b.roteiro.pedido ?? "").slice(0, 4000) };
   }
   if (b.voz && ["elevenlabs", "openai", "nenhuma"].includes(b.voz.provedor)) p.voz = { provedor: b.voz.provedor, vozId: String(b.voz.vozId ?? "").slice(0, 60) };
-  const opcional = (v: unknown) => (v ? String(v) : undefined);
-  if (b.equipe) p.equipe = { roteiro: opcional(b.equipe.roteiro), autor: String(b.equipe.autor ?? ""), revisor: opcional(b.equipe.revisor) };
+  if (b.equipe) p.equipe = lerEquipe(b.equipe);
   salvarProjeto(p);
   res.json(p);
 });
@@ -199,8 +242,9 @@ app.post("/api/projetos/:id/gerar", (req, res) => {
   const p = projetoOu404(req.params.id, res);
   if (!p) return;
   if (oficina !== "pronta") return void res.status(409).json({ erro: "O motor de vídeo ainda está sendo instalado." });
-  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
   const ajuste = typeof req.body?.ajuste === "string" && req.body.ajuste.trim() ? req.body.ajuste.trim().slice(0, 4000) : undefined;
+  if (ajuste && pedirDepois(p.id, ajuste)) return void res.json({ ok: true });
+  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
   void gerar(p.id, ajuste);
   res.json({ ok: true });
 });
@@ -269,6 +313,7 @@ void renovarPasse();
 setInterval(() => void renovarPasse(), 6 * 3600e3).unref();
 const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fusemotion em http://127.0.0.1:${PORTA}`));
 const sair = () => {
+  cancelarLogin();
   vite?.kill();
   servidor.close();
   process.exit(0);

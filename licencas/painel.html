@@ -12,8 +12,7 @@
     [hidden] { display: none !important; }
     body { margin: 0; background: var(--fundo); color: var(--texto); font: 400 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
     main { width: min(1180px, 100% - 40px); margin: 0 auto; padding: 32px 0 80px; }
-    header { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; font: italic 800 24px Inter, "Segoe UI", sans-serif; letter-spacing: -.04em; }
-    header svg { width: 32px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
     header button { margin-left: auto; }
     p { margin: 0 0 18px; }
     h1, h2 { letter-spacing: -.03em; margin: 0 0 18px; }
@@ -50,7 +49,7 @@
 </head>
 <body>
   <main>
-    <header><svg viewBox="0 0 51 35" aria-hidden="true"><path fill="#C6FF00" d="M16 2h33l-7 12H9z M9 18h22l-7 15H2z" /></svg>Fusemotion <button id="sair" hidden>Sair</button></header>
+    <header><img src="/img/logo.png" alt="Fusemotion" width="191" height="28" /> <button id="sair" hidden>Sair</button></header>
 
     <section id="entrar" class="cartao" hidden>
       <form>

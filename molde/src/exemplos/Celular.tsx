@@ -4,8 +4,8 @@ import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { C, MONO, PESADA, SIGLA, mola } from './tema';
-import { svgIcone } from './ui';
+import { C, MONO, PESADA, SIGLA, mola } from '../tema';
+import { svgIcone } from '../ui';
 
 const lim = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
