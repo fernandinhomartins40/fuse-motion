@@ -1,0 +1,48 @@
+# Instalador do Windows: npm run dist gera release\Fusemotion-Setup.exe (no GitHub Actions: .github/workflows/instalador.yml).
+appId: com.fusemotion.app
+productName: Fusemotion
+directories:
+  output: release
+  buildResources: build
+files:
+  - package.json
+  - dist/**
+  - web/dist/**
+  # A tela já vai compilada em web/dist: as dependências só dela ficam fora.
+  - "!node_modules/{react,react-dom,scheduler,loose-envify,js-tokens,lucide-react}/**"
+  - "!node_modules/@{fontsource,types}/**"
+  - "!**/*.{map,d.ts,d.mts,d.cts}"
+# Fora do asar: o molde copiado para cada vídeo e a oficina com Remotion, Vite, TypeScript e o Chrome de render.
+extraResources:
+  - from: molde
+    to: molde
+  - from: oficina
+    to: oficina
+    filter: ["**/*"]
+# Binários nativos, o claude.exe do SDK e o codex.exe precisam existir fora do asar para serem executados.
+asarUnpack:
+  - node_modules/@anthropic-ai/**
+  - node_modules/@openai/**
+  - node_modules/@napi-rs/**
+electronLanguages: [pt-BR, en-US]
+npmRebuild: false
+# runAsNode fica ligado de propósito: a prévia (Vite), o render (Remotion) e o node.cmd dos agentes usam o próprio exe como Node.
+win:
+  executableName: Fusemotion
+  artifactName: Fusemotion-Setup.${ext}
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Fusemotion
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  # Projetos e vídeos ficam em %APPDATA%\fuse-motion e sobrevivem à desinstalação.
+  deleteAppDataOnUninstall: false

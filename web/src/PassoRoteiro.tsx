@@ -1,0 +1,226 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowRight, ArrowUp, AudioLines, CircleCheck, FileText, GripVertical, Layers, Pause, Pencil, Play, Plus, Repeat, Sparkles, Trash2, User } from "lucide-react";
+import { api, arquivoPublico, mmss, type Estado, type Evento, type Projeto } from "./api";
+import { IconeIa } from "./IconeIa";
+import { Onda } from "./Onda";
+
+const VOZES = {
+  elevenlabs: [["Qrdut83w0Cr152Yb4Xn3", "Paulo · Português (BR)"]],
+  openai: [["onyx", "Onyx · grave"], ["echo", "Echo · masculina"], ["ash", "Ash · masculina"], ["nova", "Nova · feminina"], ["shimmer", "Shimmer · feminina"]],
+} as const;
+
+/** Início de cada cena: a duração da fala gravada (ou estimada pelo número de palavras) mais a folga do molde. */
+export function inicios(p: Projeto): number[] {
+  const seg = p.roteiro.falas.map((f, i) => (p.segundos.length === p.roteiro.falas.length ? p.segundos[i] : f.split(/\s+/).length / 2.6));
+  const t: number[] = [];
+  seg.forEach((_, i) => t.push(i ? t[i - 1] + Math.max(3, seg[i - 1] + 0.7) : 0));
+  return t;
+}
+
+/** Passo 3: as cenas do roteiro à esquerda; narração e equipe de IA à direita. */
+export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirAjustes, gerar }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; recarregar: () => void; abrirAjustes: () => void; gerar: () => void }) {
+  const r = projeto.roteiro;
+  const [ordenar, setOrdenar] = useState(false);
+  const [arrastada, setArrastada] = useState<number>();
+  const [alvo, setAlvo] = useState<number>();
+  const [pedido, setPedido] = useState("");
+  const [status, setStatus] = useState("");
+  const [tocando, setTocando] = useState(false);
+  const [temAudio, setTemAudio] = useState(false);
+  const [velocidade, setVelocidade] = useState(1);
+  const audio = useRef<HTMLAudioElement>(null);
+  const campos = useRef<(HTMLInputElement | null)[]>([]);
+  const logadas = estado.contas.filter((c) => c.logado);
+  const servico = projeto.voz.provedor === "openai" ? "openai" : "elevenlabs";
+  const semChave = projeto.voz.provedor !== "nenhuma" && !estado.chaves[servico];
+  const t0 = inicios(projeto);
+  const totalSeg = (t0[t0.length - 1] ?? 0) + Math.max(3, (projeto.segundos[r.falas.length - 1] ?? 3) + 0.7);
+  const falas = (novas: string[]) => mudar({ roteiro: { ...r, falas: novas } });
+  const mover = (de: number, para: number) => {
+    if (para < 0 || para >= r.falas.length || de === para) return;
+    const n = [...r.falas];
+    n.splice(para, 0, n.splice(de, 1)[0]);
+    falas(n);
+  };
+  const urlFala = arquivoPublico(estado, projeto, "audio/falas/0.mp3");
+
+  // O roteirista trabalha no servidor: acompanha os eventos e recarrega as falas no fim.
+  useEffect(() => {
+    if (!status.startsWith("…")) return;
+    const fonte = new EventSource(`/api/projetos/${projeto.id}/eventos`);
+    fonte.onmessage = (m) => {
+      const e = JSON.parse(m.data) as Evento;
+      if (e.tipo === "fim") {
+        setStatus(e.ok ? "Roteiro atualizado" : e.erro ?? "O roteirista parou.");
+        fonte.close();
+        recarregar();
+      }
+    };
+    return () => fonte.close();
+  }, [status, projeto.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pedirAjuste = async () => {
+    try {
+      await api(`/projetos/${projeto.id}`, "PUT", projeto);
+      await api(`/projetos/${projeto.id}/roteiro`, "POST", { pedido });
+      setPedido("");
+      setStatus("… o roteirista está escrevendo");
+    } catch (e) {
+      setStatus((e as Error).message);
+    }
+  };
+
+  const tocar = () => {
+    const a = audio.current;
+    if (!a) return;
+    if (a.paused) {
+      a.playbackRate = velocidade;
+      void a.play();
+    } else a.pause();
+  };
+
+  const equipe = [
+    ["roteiro", "Roteiro", FileText, true],
+    ["autor", "Animação", Play, false],
+    ["revisor", "Revisão", CircleCheck, true],
+  ] as const;
+
+  return (
+    <>
+      <main className="dividido" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(360px, 1fr)", padding: "0 28px", gap: 28 }}>
+        <section className="coluna" style={{ padding: "30px 0" }} aria-labelledby="t-roteiro">
+          <div className="cab-roteiro">
+            <div>
+              <h1 className="titulo" id="t-roteiro">Roteiro e voz</h1>
+              <p className="sub mono" style={{ fontSize: 19, color: "var(--texto)" }}>{r.falas.length} {r.falas.length === 1 ? "cena" : "cenas"} · {Math.round(totalSeg)} s · 9:16</p>
+            </div>
+            <div className="acoes">
+              <button className="link" onClick={() => { falas([...r.falas, ""]); setTimeout(() => campos.current[r.falas.length]?.focus(), 0); }}><Plus size={22} /> Adicionar cena</button>
+              <i />
+              <button className="link" aria-pressed={ordenar} onClick={() => setOrdenar(!ordenar)}><Repeat size={22} /> Reordenar</button>
+            </div>
+          </div>
+          <ol className="cartao cenas-lista" style={{ listStyle: "none", margin: "20px 0 0" }} aria-label="Cenas">
+            {r.falas.map((f, i) => (
+              <li key={i} className={`cena${alvo === i && arrastada !== undefined ? " alvo" : ""}`}
+                draggable onDragStart={() => setArrastada(i)} onDragOver={(e) => { e.preventDefault(); setAlvo(i); }}
+                onDragEnd={() => { setArrastada(undefined); setAlvo(undefined); }}
+                onDrop={(e) => { e.preventDefault(); if (arrastada !== undefined) mover(arrastada, i); setArrastada(undefined); setAlvo(undefined); }}>
+                <span className="alca" aria-hidden="true"><GripVertical size={22} /></span>
+                <div className="mini" style={{ background: `linear-gradient(135deg, ${projeto.marca.cores.principal}, ${projeto.marca.cores.escura})` }}>
+                  {projeto.telas.length > 0 && <img src={arquivoPublico(estado, projeto, `telas/${projeto.telas[i % projeto.telas.length]}`)} alt="" />}
+                </div>
+                <span className="t">{mmss(t0[i] ?? 0)}</span>
+                <span className="linha" aria-hidden="true" />
+                <label><span className="oculto">Fala da cena {i + 1}</span>
+                  <input ref={(el) => { campos.current[i] = el; }} value={f} placeholder="O que o locutor fala nesta cena" onChange={(e) => falas(r.falas.map((x, j) => (j === i ? e.target.value : x)))} />
+                </label>
+                <span className="acoes">
+                  {ordenar ? (
+                    <>
+                      <button className="icone-btn" aria-label={`Subir cena ${i + 1}`} disabled={i === 0} onClick={() => mover(i, i - 1)}><ArrowUp size={20} /></button>
+                      <button className="icone-btn" aria-label={`Descer cena ${i + 1}`} disabled={i === r.falas.length - 1} onClick={() => mover(i, i + 1)}><ArrowDown size={20} /></button>
+                      <button className="icone-btn" aria-label={`Apagar cena ${i + 1}`} disabled={r.falas.length < 2} onClick={() => falas(r.falas.filter((_, j) => j !== i))}><Trash2 size={20} /></button>
+                    </>
+                  ) : (
+                    <button className="icone-btn" aria-label={`Editar cena ${i + 1}`} onClick={() => campos.current[i]?.focus()}><Pencil size={22} /></button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <aside className="cartao lado" style={{ margin: "30px 0", overflow: "auto" }}>
+          <h2>Narração</h2>
+          {semChave && <p className="aviso">Falta a chave da {servico === "openai" ? "OpenAI" : "ElevenLabs"}.<button onClick={abrirAjustes}>Colocar a chave</button></p>}
+          <label className="campo-linha">
+            <AudioLines size={24} aria-hidden="true" />
+            <span className="oculto">Serviço de voz</span>
+            <select value={projeto.voz.provedor} onChange={(e) => {
+              const v = e.target.value as Projeto["voz"]["provedor"];
+              mudar({ voz: { provedor: v, vozId: v === "nenhuma" ? "" : estado.vozPadrao[v] } });
+            }}>
+              <option value="elevenlabs">ElevenLabs</option>
+              <option value="openai">OpenAI</option>
+              <option value="nenhuma">Sem narração</option>
+            </select>
+          </label>
+          {projeto.voz.provedor !== "nenhuma" && (
+            <label className="campo-linha">
+              <User size={24} aria-hidden="true" />
+              <span className="oculto">Voz</span>
+              <select value={VOZES[projeto.voz.provedor].some(([id]) => id === projeto.voz.vozId) ? projeto.voz.vozId : "outra"}
+                onChange={(e) => mudar({ voz: { ...projeto.voz, vozId: e.target.value === "outra" ? "" : e.target.value } })}>
+                {VOZES[projeto.voz.provedor].map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                <option value="outra">Outra voz (id)</option>
+              </select>
+            </label>
+          )}
+          {projeto.voz.provedor !== "nenhuma" && !VOZES[projeto.voz.provedor].some(([id]) => id === projeto.voz.vozId) && (
+            <label className="campo-linha"><span className="oculto">Id da voz</span>
+              <input className="mono" value={projeto.voz.vozId} placeholder="Id da voz" onChange={(e) => mudar({ voz: { ...projeto.voz, vozId: e.target.value } })} />
+            </label>
+          )}
+          <div className="ouvir">
+            <button className="tocar" disabled={!temAudio} aria-label={tocando ? "Pausar a narração" : "Ouvir a primeira fala"} title={temAudio ? undefined : "A narração aparece depois de gerar o vídeo"} onClick={tocar}>
+              {tocando ? <Pause size={22} /> : <Play size={22} fill="currentColor" />}
+            </button>
+            <Onda url={urlFala} colunas={70} />
+            <label><span className="oculto">Velocidade</span>
+              <select value={velocidade} onChange={(e) => { setVelocidade(Number(e.target.value)); if (audio.current) audio.current.playbackRate = Number(e.target.value); }}>
+                {[1, 1.25, 1.5].map((v) => <option key={v} value={v}>{v}x</option>)}
+              </select>
+            </label>
+            <audio ref={audio} src={urlFala} preload="auto" onCanPlay={() => setTemAudio(true)} onError={() => setTemAudio(false)} onPlay={() => setTocando(true)} onPause={() => setTocando(false)} onEnded={() => setTocando(false)} />
+          </div>
+          <details className="pronuncia">
+            <summary>Pronúncia ({Object.keys(r.pronuncia).length})</summary>
+            {[...Object.entries(r.pronuncia), ["", ""]].map(([escrito, dito], i) => (
+              <div key={i} className="par">
+                <input aria-label="Como se escreve" value={escrito} placeholder="App Store" onChange={(e) => {
+                  const lista = Object.entries(r.pronuncia).filter((_, j) => j !== i);
+                  mudar({ roteiro: { ...r, pronuncia: Object.fromEntries([...lista, [e.target.value, dito]].filter(([k]) => k)) } });
+                }} />
+                <input aria-label="Como se fala" value={dito} placeholder="Ép Istór" disabled={!escrito} onChange={(e) => mudar({ roteiro: { ...r, pronuncia: { ...r.pronuncia, [escrito]: e.target.value } } })} />
+              </div>
+            ))}
+          </details>
+
+          <hr />
+          <h2>Equipe de IA</h2>
+          <div className="equipe">
+            {equipe.map(([papel, nome, Icone, opcional]) => {
+              const conta = estado.contas.find((c) => c.id === projeto.equipe[papel]);
+              return (
+                <label key={papel} className="campo-linha">
+                  <Icone size={24} aria-hidden="true" />
+                  <span className="papel">{nome}</span>
+                  <IconeIa provedor={conta?.provedor} />
+                  <select value={projeto.equipe[papel] ?? ""} onChange={(e) => mudar({ equipe: { ...projeto.equipe, [papel]: e.target.value || undefined } })}>
+                    {opcional ? <option value="">{papel === "revisor" ? "Sem revisão" : "Mesma da animação"}</option> : !conta && <option value="">Escolha uma conta</option>}
+                    {logadas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </select>
+                </label>
+              );
+            })}
+            <label className="campo-linha">
+              <Layers size={24} aria-hidden="true" />
+              <span className="papel">Motor</span>
+              <select defaultValue="remotion"><option value="remotion">Remotion</option></select>
+            </label>
+          </div>
+        </aside>
+      </main>
+      <div className="barra">
+        <form onSubmit={(e) => { e.preventDefault(); if (pedido.trim()) pedirAjuste(); }}>
+          <Sparkles size={24} aria-hidden="true" />
+          <label className="oculto" htmlFor="pedido-roteiro">Pedir ajuste no roteiro</label>
+          <input id="pedido-roteiro" value={pedido} disabled={status.startsWith("…")} onChange={(e) => setPedido(e.target.value)} placeholder="Peça um ajuste no roteiro" />
+          {status && <span className="status" role="status">{status.replace(/^… /, "")}</span>}
+        </form>
+        <button className="lima" disabled={semChave || !projeto.equipe.autor || estado.oficina !== "pronta" || status.startsWith("…")} onClick={gerar}>Gerar vídeo <ArrowRight size={22} /></button>
+      </div>
+    </>
+  );
+}

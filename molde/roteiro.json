@@ -1,0 +1,25 @@
+{
+  "voz": "Qrdut83w0Cr152Yb4Xn3",
+  "nomeVoz": "Paulo (masculina, grave, comercial)",
+  "modelo": "eleven_v4",
+  "semente": 1414,
+  "ajustes": {
+    "stability": 0.5,
+    "similarity_boost": 0.8,
+    "use_speaker_boost": true,
+    "speed": 1.08
+  },
+  "pronuncia": {
+    "App Store": "Ép Istór",
+    "Google Play": "Gúgou Plêi"
+  },
+  "falas": [
+    "Conheça o novo aplicativo.",
+    "Tudo o que importa: pedidos, agenda e pagamentos,",
+    "em tempo real, na palma da sua mão.",
+    "Acompanhe cada pedido, veja o histórico e receba os avisos direto no celular.",
+    "Chegou um pedido? Aprove com um toque. Simples assim.",
+    "Baixe grátis na App Store ou na Google Play.",
+    "Seu App. Acesse: seuapp.com.br"
+  ]
+}
