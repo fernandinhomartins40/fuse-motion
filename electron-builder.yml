@@ -29,6 +29,7 @@ asarUnpack:
   - node_modules/@anthropic-ai/**
   - node_modules/@openai/**
   - node_modules/@napi-rs/**
+  - node_modules/sherpa-onnx-*/**
 electronLanguages: [pt-BR, en-US]
 npmRebuild: false
 # runAsNode fica ligado de propósito: a prévia (Vite), o render (Remotion) e o node.cmd dos agentes usam o próprio exe como Node.

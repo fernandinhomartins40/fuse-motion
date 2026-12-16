@@ -1,13 +1,16 @@
 // Servidor local do Fusemotion: só em 127.0.0.1. Porta 4778 (4777 é do Fuseco, que pode estar aberto junto).
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, extname, join } from "node:path";
 import express from "express";
 import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves.js";
+import { transcreverNaNuvem } from "./nuvem.js";
+import { criarTranscritor } from "./transcricao.js";
 import { cenasDoProjeto } from "./cenas.js";
 import { criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, instalandoAntigravity, instalarAntigravity, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, temAntigravity, usarAchada } from "./contas.js";
-import { atualizarEstilos, estilos, FONTES } from "./estilos.js";
+import { atualizarEstilos, estilos } from "./estilos.js";
+import { atualizarFontes, fontesNoProjeto, nomesDasFontes } from "./fontes.js";
 import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
 import { entrar, estadoLicenca, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
 import { hostLocal, origemLocal } from "./origem.js";
@@ -141,6 +144,41 @@ app.put("/api/equipe", (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Ditado: o dono fala e o texto entra no campo ----------
+// Com a chave da OpenAI, transcreve pela internet; sem ela (ou se falhar), no PC com o modelo baixado a pedido.
+const transcritor = criarTranscritor();
+const SEG_DITADO = 60;
+app.get("/api/ditado", (_req, res) => res.json({ ...transcritor.estadoModelo(), nuvem: !!lerChave("openai") }));
+app.post("/api/ditado/baixar", (_req, res) => {
+  // Sem quem ouça o progresso, o transcritor não atualiza o percentual.
+  if (transcritor.estadoModelo().estado !== "pronto") transcritor.baixarModelo(() => {}).catch(() => {}); // o erro fica no estado
+  res.status(202).json(transcritor.estadoModelo());
+});
+// O modelo leva uns segundos para carregar: começa quando o dono aperta o microfone, enquanto ele fala.
+app.post("/api/ditado/aquecer", (_req, res) => {
+  if (!lerChave("openai") && transcritor.estadoModelo().estado === "pronto") transcritor.carregar().catch(() => {});
+  res.json({ ok: true });
+});
+app.post("/api/ditado", express.raw({ type: "application/octet-stream", limit: SEG_DITADO * 16000 * 4 }), async (req, res) => {
+  const corpo = req.body;
+  if (!Buffer.isBuffer(corpo) || corpo.length === 0 || corpo.length % 4 !== 0) return void res.status(400).json({ erro: "Áudio inválido." });
+  // Copia para um buffer alinhado: o Buffer do Node pode começar em offset ímpar.
+  const amostras = new Float32Array(corpo.buffer.slice(corpo.byteOffset, corpo.byteOffset + corpo.length));
+  if (amostras.some((a) => !Number.isFinite(a) || Math.abs(a) > 8)) return void res.status(400).json({ erro: "Áudio inválido." });
+  const chave = lerChave("openai");
+  const nomes = [String(req.query.marca ?? "").slice(0, 80)].filter(Boolean);
+  try {
+    if (chave) {
+      const texto = await transcreverNaNuvem(amostras, chave, nomes).catch(() => undefined);
+      if (texto !== undefined) return void res.json({ texto });
+    }
+    if (transcritor.estadoModelo().estado !== "pronto") return void res.status(409).json({ erro: "Baixe o modelo de voz para ditar sem a chave da OpenAI.", baixar: true });
+    res.json({ texto: (await transcritor.transcrever(amostras)).texto });
+  } catch {
+    res.status(500).json({ erro: "Falha ao entender o áudio. Tente de novo." });
+  }
+});
+
 const projetoOu404 = (id: string, res: express.Response): Projeto | undefined => {
   const p = lerProjeto(id);
   if (!p) res.status(404).json({ erro: "Projeto não encontrado." });
@@ -164,7 +202,7 @@ app.get("/api/estado", async (_req, res) => {
     vozPadrao: VOZ_PADRAO,
     estilos: estilos(),
     galeria: `${enderecoSite()}/estilos`,
-    fontes: FONTES,
+    fontes: nomesDasFontes(),
     projetos: listarProjetos().map((p) => ({ id: p.id, nome: p.nome, estilo: p.estilo, video: !!p.video })),
   });
 });
@@ -193,7 +231,7 @@ const lerEquipe = (e: Record<string, unknown>) => {
 };
 
 const cor = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
-app.put("/api/projetos/:id", (req, res) => {
+app.put("/api/projetos/:id", async (req, res) => {
   const p = projetoOu404(req.params.id, res);
   if (!p) return;
   const b = req.body ?? {};
@@ -202,7 +240,14 @@ app.put("/api/projetos/:id", (req, res) => {
     const cores = b.marca.cores ?? {};
     if (!["principal", "clara", "escura", "fundo"].every((k) => cor(cores[k]))) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
     const f = b.marca.fontes ?? {};
-    const fontes = { titulos: FONTES.titulos.includes(f.titulos) ? f.titulos : "Anton", textos: FONTES.textos.includes(f.textos) ? f.textos : "Inter" };
+    // Só nomes do catálogo sem serifa; a fonte nova baixa antes de valer, para o vídeo nunca ficar sem ela.
+    const nomes = nomesDasFontes();
+    const fontes = { titulos: nomes.includes(f.titulos) ? f.titulos : "Anton", textos: nomes.includes(f.textos) ? f.textos : "Inter" };
+    try {
+      if (fontes.titulos !== p.marca.fontes?.titulos || fontes.textos !== p.marca.fontes?.textos) await fontesNoProjeto(pastaProjeto(p.id), [fontes.titulos, fontes.textos]);
+    } catch {
+      return void res.status(502).json({ erro: "Sem internet para baixar esta fonte. Escolha outra ou tente de novo." });
+    }
     p.marca = { nome: String(b.marca.nome ?? "").slice(0, 80), site: String(b.marca.site ?? "").slice(0, 120), cores, regras: String(b.marca.regras ?? "").slice(0, 2000), fontes };
   }
   if (b.roteiro) {
@@ -222,11 +267,24 @@ app.post("/api/projetos/:id/arquivos", (req, res) => {
   const p = projetoOu404(req.params.id, res);
   if (!p) return;
   const pasta = req.body?.pasta === "marca" ? "marca" : "telas";
-  const nome = basename(String(req.body?.nome ?? "")).replace(/[^\w.-]+/g, "-");
+  let nome = basename(String(req.body?.nome ?? "")).replace(/[^\w.-]+/g, "-");
   if (!/\.(png|jpe?g|webp|svg)$/i.test(nome)) return void res.status(400).json({ erro: "Envie PNG, JPG, WEBP ou SVG." });
   const dir = join(pastaProjeto(p.id), "public", pasta);
+  // Trocar: o arquivo novo fica com o nome do antigo (a IA já usa esse nome nas cenas); muda só a extensão, se mudar.
+  const troca = arquivosDe(p.id, pasta).find((n) => n === req.body?.troca);
+  if (troca) nome = troca.replace(/\.\w+$/, extname(nome).toLowerCase());
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, nome), Buffer.from(String(req.body?.dados ?? ""), "base64"));
+  if (troca && troca !== nome) rmSync(join(dir, troca), { force: true });
+  res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
+});
+app.delete("/api/projetos/:id/arquivos/:pasta/:nome", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const pasta = req.params.pasta === "marca" ? "marca" : "telas";
+  // Só um nome que está na lista da pasta: nunca um caminho vindo de fora.
+  const nome = arquivosDe(p.id, pasta).find((n) => n === req.params.nome);
+  if (nome) rmSync(join(pastaProjeto(p.id), "public", pasta, nome), { force: true });
   res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
 });
 
@@ -262,7 +320,7 @@ app.post("/api/projetos/:id/roteiro", (req, res) => {
   const pedido = String(req.body?.pedido ?? "").trim().slice(0, 4000);
   if (!pedido) return void res.status(400).json({ erro: "Escreva o que mudar no roteiro." });
   if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
-  void ajustarRoteiro(p.id, pedido);
+  void ajustarRoteiro(p.id, pedido, req.body?.ideia === true);
   res.json({ ok: true });
 });
 
@@ -317,7 +375,8 @@ app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(web, "index.html")));
 
 prepararOficina();
 void renovarPasse();
-setInterval(() => (void renovarPasse(), void atualizarEstilos()), 6 * 3600e3).unref();
+void atualizarFontes();
+setInterval(() => (void renovarPasse(), void atualizarEstilos(), void atualizarFontes()), 6 * 3600e3).unref();
 const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fusemotion em http://127.0.0.1:${PORTA}`));
 const sair = () => {
   cancelarLogin();

@@ -24,6 +24,9 @@ const esperar = async (url) => {
 const ias = join(raiz, "resources", "app.asar.unpacked", "node_modules");
 for (const ia of ["@anthropic-ai/claude-agent-sdk-win32-x64/claude.exe", "@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"])
   assert.match(execFileSync(join(ias, ia), ["--version"], { encoding: "utf8" }), /\d+\.\d+/, ia);
+// O ditado no PC: o motor nativo da transcrição precisa carregar fora do asar.
+const sherpa = spawnSync(exe, ["-e", `console.log(typeof require(${JSON.stringify(join(ias, "sherpa-onnx-node"))}).OfflineRecognizer)`], { env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, encoding: "utf8" });
+assert.match(sherpa.stdout, /function/, `transcrição não carregou: ${sherpa.stderr}`);
 
 const app = spawn(exe, [], { env, stdio: "inherit" });
 try {

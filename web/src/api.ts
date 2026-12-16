@@ -16,7 +16,7 @@ export interface Estado {
   vozPadrao: { elevenlabs: string; openai: string };
   estilos: Estilo[];
   galeria: string; // pasta das prévias no site: <id>.mp4 e <id>.webp
-  fontes: { titulos: string[]; textos: string[] };
+  fontes: string[]; // nomes do Google Fonts sem serifa (src/fontes.ts)
   projetos: { id: string; nome: string; estilo: string; video: boolean }[];
 }
 export interface Projeto {

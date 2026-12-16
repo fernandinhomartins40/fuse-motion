@@ -141,7 +141,7 @@ const PROMPT_REVISOR = [
   `Revise o vídeo Remotion desta pasta antes do render, como diretor de arte exigente. As cenas estão em src/cenas. Confira e corrija só o que estiver errado:`,
   `1. \`node ../node_modules/typescript/bin/tsc --noEmit -p .\` sem erros.`,
   `2. Nome do cliente e site escritos exatamente como em src/marca.json, em todas as cenas.`,
-  `3. Nenhuma fonte com serifa; só Anton, Inter e JetBrains Mono.`,
+  `3. Nenhuma fonte com serifa; só as fontes da marca (src/marca.json) e as carregadas em src/fontes.ts.`,
   `4. Textos que não cabem na largura de 1080 px ou que se sobrepõem.`,
   `5. Cores vindas do objeto C de src/tema.ts, e nenhum texto do app fictício de src/exemplos.`,
   REGRAS_DE_TRABALHO,
@@ -340,8 +340,8 @@ export async function render(id: string): Promise<void> {
   }
 }
 
-/** O roteirista reescreve roteiro.json a pedido do dono; as falas novas voltam para o projeto. */
-export async function ajustarRoteiro(id: string, pedido: string): Promise<void> {
+/** O roteirista reescreve roteiro.json a pedido do dono (ideia = do zero); as falas novas voltam para o projeto. */
+export async function ajustarRoteiro(id: string, pedido: string, ideia = false): Promise<void> {
   const p = lerProjeto(id);
   if (!p || trabalhos.has(id)) return;
   const t: Trabalho = { abort: new AbortController(), permissoes: new Map() };
@@ -351,12 +351,14 @@ export async function ajustarRoteiro(id: string, pedido: string): Promise<void> 
     const equipe = equipeDe(p);
     const conta = listarContas().find((c) => c.id === (equipe.roteiro ?? equipe.autor)); // sem conta própria: a mesma da animação
     if (!conta?.logado) throw new Error("Escolha uma conta com login para o roteiro.");
-    emitir(id, { tipo: "etapa", agente: "roteiro", status: "trabalhando", frase: "Reescrevendo o roteiro…" });
+    emitir(id, { tipo: "etapa", agente: "roteiro", status: "trabalhando", frase: ideia ? "Escrevendo o roteiro…" : "Reescrevendo o roteiro…" });
     const texto = [
       `Você é o roteirista de um vídeo vertical curto de ${p.marca.nome}${p.marca.site ? ` (site ${p.marca.site})` : ""}.`,
       `O roteiro está em roteiro.json, no campo "falas": uma frase curta por cena, falada pelo locutor. Hoje são ${p.roteiro.falas.length} cenas.`,
       p.roteiro.pedido ? `Briefing do vídeo: ${p.roteiro.pedido}` : "",
-      `Pedido do dono agora: ${pedido}`,
+      ideia
+        ? `Escreva o roteiro do zero a partir desta ideia do dono: ${pedido}\nUm vídeo vertical de 15 a 30 segundos: a primeira fala prende a atenção logo de cara, as do meio mostram o que o cliente ganha e uma prova, a última chama para a ação${p.marca.site ? ` e cita o site ${p.marca.site}` : ""}. De 4 a 8 falas de até 12 palavras, no tom que a ideia pedir.`
+        : `Pedido do dono agora: ${pedido}`,
       `Edite só o campo "falas" de roteiro.json (pode mudar o número de cenas, de 3 a 12). Frases curtas, em português do Brasil, com o nome da marca escrito exatamente assim: ${p.marca.nome}. Não mexa em nenhum outro arquivo.`,
       FALA_COM_O_DONO,
     ].filter(Boolean).join("\n");

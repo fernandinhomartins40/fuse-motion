@@ -5,6 +5,7 @@ import { Agentes, type ProvedorIa } from "./Agentes";
 import { IconeIa } from "./IconeIa";
 import { emPalavras } from "./leitura";
 import { LinhaDoTempo } from "./LinhaDoTempo";
+import { Microfone } from "./Microfone";
 import { Previa, usePrevia } from "./Previa";
 
 type Status = "aguardando" | "trabalhando" | "feito" | "erro";
@@ -263,6 +264,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           <textarea id="pedido" rows={2} value={texto} disabled={!gerado} onChange={(e) => setTexto(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); } }}
             placeholder={gerado ? "Peça uma mudança, ex.: deixe o fundo mais escuro" : "Gere o vídeo para conversar com a IA"} />
+          <Microfone aoTexto={(t) => setTexto((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={!gerado} />
           <button className="lima enviar" aria-label="Enviar pedido" disabled={!texto.trim()}><ArrowUp size={20} /></button>
         </form>
       </section>

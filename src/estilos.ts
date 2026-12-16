@@ -52,5 +52,3 @@ export async function atualizarEstilos(): Promise<void> {
   }
 }
 
-/** Fontes que o vídeo carrega (molde/public/fontes). Nunca fonte com serifa. */
-export const FONTES = { titulos: ["Anton", "Inter", "JetBrains Mono"], textos: ["Inter", "JetBrains Mono"] };

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, AudioLines, GripVertical, Pause, Pencil, Play, Plus, Repeat, Sparkles, Trash2, User } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, AudioLines, GripVertical, LoaderCircle, Pause, Pencil, Play, Plus, Repeat, Sparkles, Trash2, User } from "lucide-react";
 import { api, arquivoPublico, mmss, type Estado, type Evento, type Projeto } from "./api";
 import { PAPEIS, servePara } from "./Contas";
 import { IconeIa } from "./IconeIa";
+import { Microfone } from "./Microfone";
 import { Onda } from "./Onda";
 
 const VOZES = {
@@ -25,6 +26,7 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
   const [arrastada, setArrastada] = useState<number>();
   const [alvo, setAlvo] = useState<number>();
   const [pedido, setPedido] = useState("");
+  const [ideia, setIdeia] = useState("");
   const [status, setStatus] = useState("");
   const [tocando, setTocando] = useState(false);
   const [temAudio, setTemAudio] = useState(false);
@@ -66,12 +68,14 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
     return () => fonte.close();
   }, [status, projeto.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pedirAjuste = async () => {
+  /** ideia = escrever o roteiro do zero a partir da ideia; sem ela, ajusta o roteiro atual. */
+  const pedirAjuste = async (deIdeia = false) => {
     try {
       await api(`/projetos/${projeto.id}`, "PUT", projeto);
-      await api(`/projetos/${projeto.id}/roteiro`, "POST", { pedido });
-      setPedido("");
-      setStatus("… o roteirista está escrevendo");
+      await api(`/projetos/${projeto.id}/roteiro`, "POST", deIdeia ? { pedido: ideia, ideia: true } : { pedido });
+      if (deIdeia) setIdeia("");
+      else setPedido("");
+      setStatus(deIdeia ? "… a IA está escrevendo o roteiro" : "… o roteirista está escrevendo");
     } catch (e) {
       setStatus((e as Error).message);
     }
@@ -101,6 +105,16 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
               <button className="link" aria-pressed={ordenar} onClick={() => setOrdenar(!ordenar)}><Repeat size={22} /> Reordenar</button>
             </div>
           </div>
+          <form className="cartao ideia" onSubmit={(e) => { e.preventDefault(); if (ideia.trim()) void pedirAjuste(true); }}>
+            <label htmlFor="ideia"><Sparkles size={18} aria-hidden="true" /> Conte a ideia do vídeo e a IA escreve o roteiro</label>
+            <textarea id="ideia" rows={2} value={ideia} disabled={status.startsWith("…")} onChange={(e) => setIdeia(e.target.value)}
+              placeholder="Ex.: oficina mecânica em Palmital, quero atrair quem precisa de revisão antes de viajar. Tom confiante." />
+            <div className="ideia-acoes">
+              <Microfone aoTexto={(t) => setIdeia((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={status.startsWith("…")} />
+              {!logadas.length ? <button type="button" className="contorno" onClick={abrirContas}>Entrar numa IA</button>
+                : <button className="lima pequeno" disabled={!ideia.trim() || status.startsWith("…")}>{status.startsWith("…") ? <><LoaderCircle size={16} className="girando" /> Escrevendo…</> : "Criar roteiro"}</button>}
+            </div>
+          </form>
           <ol className="cartao cenas-lista" style={{ listStyle: "none", margin: "20px 0 0" }} aria-label="Cenas">
             {r.falas.map((f, i) => (
               <li key={i} className={`cena${alvo === i && arrastada !== undefined ? " alvo" : ""}`}
@@ -210,10 +224,11 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
         </aside>
       </main>
       <div className="barra">
-        <form onSubmit={(e) => { e.preventDefault(); if (pedido.trim()) pedirAjuste(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (pedido.trim()) void pedirAjuste(); }}>
           <Sparkles size={24} aria-hidden="true" />
           <label className="oculto" htmlFor="pedido-roteiro">Pedir ajuste no roteiro</label>
           <input id="pedido-roteiro" value={pedido} disabled={status.startsWith("…")} onChange={(e) => setPedido(e.target.value)} placeholder="Peça um ajuste no roteiro" />
+          <Microfone aoTexto={(t) => setPedido((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={status.startsWith("…")} />
           {status && <span className="status" role="status">{status.replace(/^… /, "")}</span>}
         </form>
         <button className="lima" disabled={semChave || !projeto.equipe.autor || estado.oficina !== "pronta" || status.startsWith("…")} onClick={gerar}>Gerar vídeo <ArrowRight size={22} /></button>
