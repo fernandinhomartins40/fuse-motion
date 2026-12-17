@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas } from "./cenas.js";
+import { cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
 import { atualizarProjeto, gravarJson, lerJson, lerProjeto, pastaProjeto, type Projeto } from "./config.js";
 import { equipeDe, listarContas, motorDe, type Conta } from "./contas.js";
 import { lerChave } from "./chaves.js";
@@ -284,14 +284,16 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
 }
 
 /** Gera o vídeo inteiro (ajuste = só um turno do autor com o pedido). Não lança: tudo vira evento. */
-export async function gerar(id: string, ajuste?: string): Promise<void> {
+export async function gerar(id: string, pedido?: string): Promise<void> {
   const p = lerProjeto(id);
   if (!p || trabalhos.has(id)) return;
+  // Vídeo que nunca ficou pronto (deu erro no começo): a mensagem do dono começa o vídeo do zero, com conversa nova.
+  const ajuste = pedido && videoFeito(id) ? pedido : undefined;
   const fila: string[] = [];
   const t: Trabalho = { abort: new AbortController(), permissoes: new Map(), fila };
   trabalhos.set(id, t);
   if (!ajuste) historico.set(id, []);
-  else emitir(id, { tipo: "mensagem", agente: "dono", texto: ajuste });
+  if (pedido) emitir(id, { tipo: "mensagem", agente: "dono", texto: pedido });
   let atual: Agente = ajuste ? "autor" : "voz";
   try {
     const contas = listarContas();
@@ -314,15 +316,16 @@ export async function gerar(id: string, ajuste?: string): Promise<void> {
       const comGravado = existsSync(join(pastaProjeto(id), "videos.json")) && lerJson<unknown[]>(join(pastaProjeto(id), "videos.json")).length > 0;
       const narrar: Projeto = comGravado ? { ...p, voz: { provedor: "nenhuma", vozId: "" } } : p;
       emitir(id, { tipo: "etapa", agente: "voz", status: "trabalhando", frase: comGravado ? "Usando a voz do seu vídeo…" : p.voz.provedor === "nenhuma" ? "Calculando os tempos sem voz…" : "Gerando a narração…" });
-      prepararCenas(id, p.roteiro.falas);
       p.sessoes = { ...p.sessoes, [`autor:${autor.id}`]: "" }; // vídeo novo, conversa nova
+      atualizarProjeto(id, { sessoes: p.sessoes }); // mesmo se der erro logo abaixo, nada da conversa antiga volta
+      prepararCenas(id, p.roteiro.falas);
       const seg = await gerarNarracao(narrar, (i, tx) => emitir(id, { tipo: "log", agente: "voz", texto: `fala ${i + 1}: ${tx}` }));
       emitir(id, { tipo: "etapa", agente: "voz", status: "feito", frase: comGravado ? "Voz do seu vídeo" : `${seg.length} falas · ${seg.reduce((a, b) => a + b, 0).toFixed(1)} s` });
       if (t.abort.signal.aborted) throw new Error("Parado.");
     }
     atual = "autor";
     emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: ajuste ? "Fazendo o seu pedido…" : "Criando as cenas…" });
-    await turno(p, "autor", autor, ajuste ?? promptAutor(p, !!deImagens, !!lerChave("higgsfield")), t);
+    await turno(p, "autor", autor, ajuste ?? promptAutor(p, !!deImagens, !!lerChave("higgsfield")) + (pedido ? `\n\nO dono também pediu: ${pedido}` : ""), t);
     const semCena = cenasDoProjeto(id).flatMap((pronta, i) => (pronta ? [] : [i + 1]));
     if (!ajuste && semCena.length) await turno(p, "autor", autor, `Faltam cenas, ainda em rascunho: ${semCena.map((n) => `src/cenas/cena-${n}.tsx`).join(", ")}. Crie agora, uma de cada vez.`, t);
     emitir(id, { tipo: "etapa", agente: "autor", status: "feito", frase: ajuste ? "Pedido feito" : "Cenas prontas" });

@@ -29,6 +29,25 @@ export const minimo = 90;
 export default () => <Rascunho n={${n}} fala={${JSON.stringify(fala)}} />;
 `;
 
+/** Tenta de novo por até 3 s enquanto o Windows diz que o arquivo está em uso. */
+export function esperarArquivos(fazer: () => void, tentativas = 10): void {
+  for (let i = 1; ; i++) {
+    try {
+      return fazer();
+    } catch (e) {
+      const codigo = (e as NodeJS.ErrnoException).code;
+      if (i >= tentativas || (codigo !== "EPERM" && codigo !== "EBUSY")) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+    }
+  }
+}
+
+/** O vídeo já foi criado alguma vez? Não: falta a base do molde ou nenhuma cena saiu do rascunho. */
+export function videoFeito(id: string): boolean {
+  const cenas = cenasDoProjeto(id);
+  return existsSync(join(pastaProjeto(id), "src", "Video.tsx")) && (cenas.length === 0 || cenas.some(Boolean));
+}
+
 /** Guarda a versão anterior em versoes/ e deixa um rascunho por fala, com o código do molde atual. */
 export function prepararCenas(id: string, falas: string[]): void {
   const pasta = pastaProjeto(id);
@@ -37,8 +56,11 @@ export function prepararCenas(id: string, falas: string[]): void {
   cpSync(src, join(versoes, String(Date.now()), "src"), { recursive: true });
   for (const velha of readdirSync(versoes).sort().slice(0, -VERSOES)) rmSync(join(versoes, velha), { recursive: true, force: true });
 
-  for (const n of readdirSync(src)) if (!GUARDAR.has(n)) rmSync(join(src, n), { recursive: true, force: true, maxRetries: 3 });
-  cpSync(join(MOLDE, "src"), src, { recursive: true, filter: (de) => !GUARDAR.has(de.split(/[\\/]/).at(-1)!) });
+  // No Windows a prévia ainda segura os arquivos por um instante: apagar e copiar de novo falha com EPERM e deixa a pasta pela metade.
+  esperarArquivos(() => {
+    for (const n of readdirSync(src)) if (!GUARDAR.has(n)) rmSync(join(src, n), { recursive: true, force: true, maxRetries: 3 });
+    cpSync(join(MOLDE, "src"), src, { recursive: true, filter: (de) => !GUARDAR.has(de.split(/[\\/]/).at(-1)!) });
+  });
   for (const n of ["previa.tsx", "previa.html", "tsconfig.json"]) cpSync(join(MOLDE, n), join(pasta, n));
 
   const cenas = join(src, "cenas");
