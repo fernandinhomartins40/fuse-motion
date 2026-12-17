@@ -14,7 +14,7 @@ import { comandoLivre, leituraLivre } from "./permissao.js";
 import { fotografar, prepararEstilo, type Fotografada } from "./referencia.js";
 import { renderizar } from "./render.js";
 import { resumirEntrada } from "./util.js";
-import { gerarNarracao } from "./voz.js";
+import { gerarNarracao, vozEmDia } from "./voz.js";
 
 export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "clipes" | "revisor" | "render";
 export type Evento =
@@ -196,6 +196,7 @@ function promptAutor(p: Projeto, material: { codigo: boolean; quadros: string[] 
     REGRAS_DE_TRABALHO,
     FALA_COM_O_DONO,
     `- Não mexa em node_modules, versoes, revisao, estilo, fuse-motion.json, conversa.json, roteiro.json nem em public/audio.`,
+    `- A narração não é sua: o app gera a voz com as falas e a voz escolhidas no passo "Roteiro e voz", e o nome e o site vêm do passo "Marca". Não procure chaves nem tente gerar voz. Se o dono pedir narração, outra voz, outra fala ou outro nome, diga em uma frase onde mudar e que depois é só pedir aqui de novo: o app refaz a narração e você ajusta as cenas.`,
   ]
     .filter((l) => l !== "")
     .join("\n")
@@ -374,10 +375,19 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
       }
     };
     const faltavam = !!ajuste && cenasDoProjeto(id).some((pronta) => !pronta); // "continuar": no fim também confere
+    // Com vídeo gravado, a voz é a da pessoa no vídeo: a narração por cima ficaria duplicada.
+    const comGravado = existsSync(join(pastaProjeto(id), "videos.json")) && lerJson<unknown[]>(join(pastaProjeto(id), "videos.json")).length > 0;
+    const narrar: Projeto = comGravado ? { ...p, voz: { provedor: "nenhuma", vozId: "" } } : p;
+    // A IA não gera voz: quem gera é o app, com a voz e as falas do passo Roteiro e voz. Mudou algo lá depois do vídeo
+    // pronto: a narração é refeita antes do pedido, sem refazer as cenas (elas esticam sozinhas pela duração da fala).
+    let vozNova = false;
+    if (ajuste && !vozEmDia(narrar)) {
+      emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: narrar.voz.provedor === "nenhuma" ? "Tirando a narração…" : "Gerando a narração com a voz escolhida…" });
+      await gerarNarracao(narrar, (i, tx) => emitir(id, { tipo: "log", agente: "voz", texto: `fala ${i + 1}: ${tx}` }));
+      vozNova = true;
+      if (t.abort.signal.aborted) throw new Error("Parado.");
+    }
     if (!ajuste) {
-      // Com vídeo gravado, a voz é a da pessoa no vídeo: a narração por cima ficaria duplicada.
-      const comGravado = existsSync(join(pastaProjeto(id), "videos.json")) && lerJson<unknown[]>(join(pastaProjeto(id), "videos.json")).length > 0;
-      const narrar: Projeto = comGravado ? { ...p, voz: { provedor: "nenhuma", vozId: "" } } : p;
       emitir(id, { tipo: "etapa", agente: "voz", status: "trabalhando", frase: comGravado ? "Usando a voz do seu vídeo…" : p.voz.provedor === "nenhuma" ? "Calculando os tempos sem voz…" : "Gerando a narração…" });
       p.sessoes = { ...p.sessoes, [`autor:${autor.id}`]: "" }; // vídeo novo, conversa nova
       atualizarProjeto(id, { sessoes: p.sessoes }); // mesmo se der erro logo abaixo, nada da conversa antiga volta
@@ -403,7 +413,8 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
       plano = lerPlano(r, p.roteiro.falas.length);
       if (plano.some(Boolean)) emitir(id, { tipo: "plano", cenas: plano });
     } else if (!faltavam) {
-      await turno(p, "autor", autor, semConversa ? `${completo}\n\n# Agora\nEste vídeo já existe: leia as cenas e faça só isto: ${ajuste}` : ajuste, t);
+      const pedidoAgora = vozNova ? `O app acabou de gerar a narração de novo com as falas e a voz atuais (src/narracao.json); cada cena já dura o tempo da sua fala. Confira se os textos de cada cena combinam com a fala nova. Depois: ${ajuste}` : ajuste;
+      await turno(p, "autor", autor, semConversa ? `${completo}\n\n# Agora\nEste vídeo já existe: leia as cenas e faça só isto: ${pedidoAgora}` : pedidoAgora, t);
     }
     // Uma cena por vez, até não sobrar rascunho: o dono vê uma nova a cada pouco e nenhuma fica para trás.
     if (!ajuste || faltavam) {

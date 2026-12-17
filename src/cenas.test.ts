@@ -38,3 +38,18 @@ test("vídeo feito numa versão antiga recebe a prévia atual", () => {
   atualizarPrevia(p.id);
   assert.equal(readFileSync(previa, "utf8"), atual);
 });
+
+test("narração velha: mudou a voz ou uma fala depois do vídeo pronto", async () => {
+  const { gerarNarracao, vozEmDia } = await import("./voz.js");
+  const base = { estilo: "x", roteiro: { falas: ["um dois", "três"], pronuncia: {}, pedido: "" }, voz: { provedor: "nenhuma" as const, vozId: "" }, equipe: { autor: "" } };
+  const p = criarProjeto("Narrado", { ...base, marca: { nome: "M", site: "", cores: { principal: "#111111", clara: "#222222", escura: "#333333", fundo: "#444444" }, regras: "", fontes: { titulos: "Anton", textos: "Inter" } } });
+  prepararCenas(p.id, p.roteiro.falas);
+  await gerarNarracao(p, () => {});
+  assert.equal(vozEmDia(p), true);
+  assert.equal(vozEmDia({ ...p, roteiro: { ...p.roteiro, falas: ["um dois", "quatro"] } }), false);
+  assert.equal(vozEmDia({ ...p, voz: { provedor: "elevenlabs", vozId: "x" } }), false);
+  // vídeo de versão antiga, sem assinatura: sem voz e pedindo ElevenLabs = velha
+  writeFileSync(join(pastaProjeto(p.id), "src", "narracao.json"), JSON.stringify({ segundos: [1, 1], temVoz: false }));
+  assert.equal(vozEmDia(p), true);
+  assert.equal(vozEmDia({ ...p, voz: { provedor: "elevenlabs", vozId: "x" } }), false);
+});

@@ -1,7 +1,7 @@
 // Narração: uma fala por capítulo, com a pronúncia trocada antes de mandar (ex.: "App Store" -> "Ép Istór").
 // Grava public/audio/falas/<i>.mp3 e src/narracao.json ({segundos, temVoz}), que o vídeo lê para os tempos.
 import { execFile } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { lerChave } from "./chaves.js";
@@ -45,6 +45,18 @@ async function sintetizar(p: Projeto, texto: string): Promise<Buffer> {
   return Buffer.from(await r.arrayBuffer());
 }
 
+/** O que define a narração: mudou a voz ou uma fala no passo Roteiro e voz, a narração do vídeo ficou velha. */
+const assinatura = (p: Projeto) => JSON.stringify([p.voz.provedor, p.voz.provedor === "nenhuma" ? "" : p.voz.vozId, p.roteiro.falas, p.roteiro.pronuncia]);
+
+/** A narração gravada no vídeo é a que o projeto pede hoje. Vídeo antigo, sem assinatura: confere só se tem voz quando devia. */
+export function vozEmDia(p: Projeto): boolean {
+  const arquivo = join(pastaProjeto(p.id), "src", "narracao.json");
+  if (!existsSync(arquivo)) return false;
+  const n = JSON.parse(readFileSync(arquivo, "utf8")) as { segundos?: number[]; temVoz?: boolean; assinatura?: string };
+  if (n.assinatura) return n.assinatura === assinatura(p);
+  return n.temVoz === (p.voz.provedor !== "nenhuma") && n.segundos?.length === p.roteiro.falas.length;
+}
+
 /** Gera todas as falas. Sem voz: grava durações estimadas (2,6 palavras por segundo) para o vídeo ter os tempos. */
 export async function gerarNarracao(p: Projeto, aoFalar: (i: number, texto: string) => void): Promise<number[]> {
   const pasta = pastaProjeto(p.id);
@@ -52,7 +64,7 @@ export async function gerarNarracao(p: Projeto, aoFalar: (i: number, texto: stri
   mkdirSync(destino, { recursive: true });
   if (p.voz.provedor === "nenhuma") {
     const segundos = p.roteiro.falas.map((f) => Math.max(1.5, f.split(/\s+/).length / 2.6));
-    gravarJson(join(pasta, "src", "narracao.json"), { segundos, temVoz: false });
+    gravarJson(join(pasta, "src", "narracao.json"), { segundos, temVoz: false, assinatura: assinatura(p) });
     return segundos;
   }
   const segundos: number[] = [];
@@ -63,6 +75,6 @@ export async function gerarNarracao(p: Projeto, aoFalar: (i: number, texto: stri
     writeFileSync(arquivo, await sintetizar(p, texto));
     segundos.push(await duracao(arquivo));
   }
-  gravarJson(join(pasta, "src", "narracao.json"), { segundos, temVoz: true });
+  gravarJson(join(pasta, "src", "narracao.json"), { segundos, temVoz: true, assinatura: assinatura(p) });
   return segundos;
 }

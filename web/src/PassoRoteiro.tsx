@@ -167,6 +167,7 @@ export function PassoRoteiro({ estado, projeto, mudar, salvar, recarregar, abrir
           <h2>Narração</h2>
           {projeto.videos.length > 0 && <p className="sub" style={{ fontSize: 14 }}>Este vídeo usa a voz do seu vídeo gravado. A narração fica desligada.</p>}
           {semChave && <p className="aviso">Falta a chave da {servico === "openai" ? "OpenAI" : "ElevenLabs"}.<button onClick={abrirContas}>Colocar a chave</button></p>}
+          {projeto.voz.provedor === "nenhuma" && !projeto.videos.length && estado.chaves.elevenlabs && <p className="aviso">A chave da ElevenLabs está salva, mas este vídeo está sem narração.<button onClick={() => mudar({ voz: { provedor: "elevenlabs", vozId: estado.vozPadrao.elevenlabs } })}>Usar a ElevenLabs</button></p>}
           <label className="campo-linha">
             <AudioLines size={24} aria-hidden="true" />
             <span className="oculto">Serviço de voz</span>
