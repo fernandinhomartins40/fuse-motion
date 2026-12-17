@@ -19,6 +19,9 @@ const Previa: React.FC<{ filme: Filme }> = ({ filme: { video, total, cenas, efei
   React.useEffect(() => {
     avisar({ tipo: 'info', total, fps: FPS, cenas, efeitos });
     const p = ref.current;
+    const primeira = !jogador;
+    jogador = { p, total };
+    if (primeira) void conferir(); // a primeira gravação da cena abre a prévia do zero: o que já está nela também conta
     let ultimo = -1;
     const aoMudar = (e: { detail: { frame: number } }) => {
       if (Math.abs(e.detail.frame - ultimo) >= 2) avisar({ tipo: 'quadro', quadro: (ultimo = e.detail.frame) });
@@ -64,30 +67,143 @@ async function carregar(): Promise<Filme> {
 /**
  * Onde apareceu cada elemento novo: depois de cada arquivo que a IA salva, compara os textos e as cores visíveis com
  * os de antes e manda as caixas (de 0 a 1 na tela) para o estúdio mover o cursor da IA até lá.
+ * Com ?montar (o estúdio mostra a IA criando): pausa num quadro em que a cena está montada, esconde cada peça nova e
+ * espera o cursor: "escrever" faz a peça surgir (texto letra por letra, o resto pintado), em cinza; "estilo" dá a cor;
+ * "animar" volta a tocar. Se o estúdio não mandar nada, tudo aparece sozinho depois de 30 s.
  */
-type Caixa = { x: number; y: number; w: number; h: number; texto?: string; cor?: string; imagem?: boolean };
-const vistos = new Set<string>();
+type Caixa = { id: string; x: number; y: number; w: number; h: number; texto?: string; cor?: string; imagem?: boolean };
+let jogador: { p: PlayerRef | null; total: number } | undefined;
+const montar = busca.has('montar');
+// Já montadas nesta geração (g = quando ela começou): se a prévia recarrega inteira, não remonta o que já estava pronto.
+const MEMORIA = `fm:${location.pathname}:${busca.get('cena')}:${busca.get('g')}`;
+const vistos = new Set<string>(montar ? JSON.parse(sessionStorage.getItem(MEMORIA) ?? '[]') : []);
+const lembrar = () => montar && sessionStorage.setItem(MEMORIA, JSON.stringify([...vistos].slice(-300)));
+const pecas = new Map<string, HTMLElement>(); // escondidas ou em montagem
+let soltar: ReturnType<typeof setTimeout> | undefined;
+
+const css = document.createElement('style');
+css.textContent = `[data-fm="oculto"] { visibility: hidden !important; }
+[data-fm="cinza"] { visibility: visible !important; filter: grayscale(1) brightness(1.25) !important; }
+[data-fm="cor"] { visibility: visible !important; transition: filter .5s ease-out; }`;
+document.head.append(css);
+
+function soltarTudo() {
+  for (const el of pecas.values()) el.removeAttribute('data-fm');
+  pecas.clear();
+  jogador?.p?.play();
+}
+
 function procurarNovos() {
   const caixas: Caixa[] = [];
   const W = innerWidth, H = innerHeight;
+  const vezes = new Map<string, number>(); // a mesma palavra três vezes (cheia e contornos) são três peças
   for (const el of document.querySelectorAll<HTMLElement>('#raiz *')) {
     const r = el.getBoundingClientRect();
-    if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H || el.closest('[data-aviso]')) continue; // aviso nosso não é elemento do vídeo
+    // aviso nosso não é elemento do vídeo; peça em montagem (texto pela metade) também não
+    if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H || el.closest('[data-aviso]') || el.hasAttribute('data-fm')) continue;
     const proprio = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent?.trim()).join(' ').trim();
     const estilo = getComputedStyle(el);
     const cor = estilo.backgroundColor !== 'rgba(0, 0, 0, 0)' ? estilo.backgroundColor : estilo.backgroundImage !== 'none' ? estilo.backgroundImage.slice(0, 60) : '';
     const imagem = el instanceof HTMLImageElement || el instanceof HTMLVideoElement;
-    const chave = proprio ? `t:${proprio}` : imagem ? `i:${(el as HTMLImageElement).src}` : cor ? `c:${cor}:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : '';
-    if (!chave || vistos.has(chave)) continue;
+    const base = proprio ? `t:${proprio}` : imagem ? `i:${(el as HTMLImageElement).src}` : cor ? `c:${cor}:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : '';
+    if (!base) continue;
+    const k = (vezes.get(base) ?? 0) + 1;
+    vezes.set(base, k);
+    const chave = `${base}#${k}`;
+    if (vistos.has(chave)) continue;
     vistos.add(chave);
-    caixas.push({ x: r.left / W, y: r.top / H, w: r.width / W, h: r.height / H, texto: proprio || undefined, cor: proprio || imagem ? undefined : estilo.backgroundColor, imagem: imagem || undefined });
+    if (montar && caixas.length < 10) {
+      el.setAttribute('data-fm', 'oculto');
+      pecas.set(chave, el);
+    }
+    caixas.push({ id: chave, x: r.left / W, y: r.top / H, w: r.width / W, h: r.height / H, texto: proprio || undefined, cor: proprio || imagem ? undefined : estilo.backgroundColor, imagem: imagem || undefined });
   }
-  if (caixas.length) avisar({ tipo: 'elementos', caixas: caixas.slice(-6) });
+  if (!caixas.length) return;
+  lembrar();
+  avisar({ tipo: 'elementos', caixas: caixas.slice(0, 10) });
+  if (montar) {
+    clearTimeout(soltar);
+    soltar = setTimeout(soltarTudo, 30_000);
+  }
 }
-// Cena animada: um elemento pode só entrar mais tarde no loop. Confere algumas vezes depois de cada gravação.
-const conferir = () => [300, 1200, 2500].forEach((ms) => setTimeout(procurarNovos, ms));
-conferir(); // a primeira gravação da cena abre a prévia do zero: o que já está nela também conta
-import.meta.hot?.on('vite:afterUpdate', () => conferir());
+
+/** Texto: as letras entram uma a uma no próprio texto da peça. Resto: pintado da esquerda para a direita. */
+function escrever(id: string, ms: number) {
+  const el = pecas.get(id);
+  if (!el) return;
+  el.setAttribute('data-fm', 'cinza');
+  const no = [...el.childNodes].find((n): n is Text => n.nodeType === 3 && !!n.textContent?.trim());
+  if (!no) {
+    el.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: ms, easing: 'ease-in-out' });
+    return;
+  }
+  const inteiro = no.data;
+  const inicio = performance.now();
+  const passo = () => {
+    const k = Math.min(inteiro.length, Math.ceil(((performance.now() - inicio) / ms) * inteiro.length));
+    no.data = inteiro.slice(0, k); // o Player está pausado: o React não reescreve o texto no meio
+    if (k < inteiro.length) requestAnimationFrame(passo);
+  };
+  no.data = '';
+  requestAnimationFrame(passo);
+}
+
+function estilizar(id: string) {
+  const el = pecas.get(id);
+  if (!el) return;
+  el.setAttribute('data-fm', 'cor');
+  pecas.delete(id);
+  setTimeout(() => el.getAttribute('data-fm') === 'cor' && el.removeAttribute('data-fm'), 600);
+}
+
+addEventListener('message', (e) => {
+  const m = e.data?.fm;
+  if (!montar || e.source !== parent || !m) return;
+  if (m.acao === 'escrever' && typeof m.id === 'string') escrever(m.id, Math.min(3000, Math.max(200, Number(m.ms) || 700)));
+  else if (m.acao === 'estilo' && typeof m.id === 'string') estilizar(m.id);
+  else if (m.acao === 'animar') {
+    clearTimeout(soltar);
+    soltarTudo();
+  }
+});
+
+const quadroPronto = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 40))));
+/** Quanto de texto aparece neste quadro: a montagem para onde a cena mostra mais. */
+function textoNaTela() {
+  let soma = 0;
+  for (const el of document.querySelectorAll('#raiz *')) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 6 && r.height > 6 && r.bottom > 0 && r.top < innerHeight) soma += Math.sqrt(r.width * r.height);
+  }
+  return soma;
+}
+
+// Cena animada: um elemento pode só entrar mais tarde no loop. Com ?montar, para no quadro em que mais coisa aparece.
+async function conferir() {
+  const p = jogador?.p;
+  const tela = document.getElementById('raiz')!;
+  if (montar && p && jogador) {
+    tela.style.visibility = 'hidden'; // a busca do quadro não pisca na tela
+    p.pause();
+    let melhor = Math.floor(jogador.total * 0.7), nota = -1;
+    for (const fr of [0.3, 0.45, 0.6, 0.75, 0.9]) {
+      const q = Math.floor(jogador.total * fr);
+      p.seekTo(q);
+      await quadroPronto();
+      const n = textoNaTela();
+      if (n > nota) [melhor, nota] = [q, n];
+    }
+    p.seekTo(melhor);
+    await quadroPronto();
+  }
+  procurarNovos();
+  tela.style.visibility = '';
+  [900, 2200].forEach((ms) => setTimeout(procurarNovos, ms));
+  // Nada novo para montar: volta a tocar.
+  if (montar) setTimeout(() => !pecas.size && jogador?.p?.play(), 2500);
+}
+import.meta.hot?.on('vite:afterUpdate', () => void conferir());
 
 const raiz = createRoot(document.getElementById('raiz')!);
 carregar().then(

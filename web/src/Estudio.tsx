@@ -44,6 +44,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const [cenaDoPedido, setCenaDoPedido] = useState<number>();
   const [erro, setErro] = useState("");
   const [feitos, setFeitos] = useState<Feito[]>([]);
+  const [geracao, setGeracao] = useState(1); // muda a cada vídeo gerado do zero: a prévia esquece as peças montadas
   const ultimoMov = useRef(0);
   const rolagem = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
@@ -79,6 +80,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           if (e.agente === "voz") {
             setCenas(projeto.roteiro.falas.map(() => ({ pronta: false, ativa: false })));
             setFeitos([]);
+            setGeracao(Date.now());
           }
         }
       } else if (e.tipo === "aoVivo") {
@@ -167,7 +169,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const contaDe = (a: Agente | "dono") => (a === "roteiro" || a === "autor" || a === "revisor" || a === "imagens" ? estado.contas.find((c) => c.id === (projeto.equipe[a] ?? projeto.equipe.autor)) : undefined);
   const quemCria = trabalhando === "autor" || trabalhando === "revisor" || trabalhando === "imagens" ? contaDe(trabalhando) : undefined;
   const cursores = ocupado && quemCria && vista === "ia" && (
-    <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação"} codigo={codigo?.texto} salvo={salvo} cores={projeto.marca.cores} elementos={ponte.elementos} />
+    <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação"} salvo={salvo} elementos={ponte.elementos} mandar={ponte.mandar} />
   );
 
   // O que entra na mesa de trabalho: cada elemento que a prévia viu nascer e cada movimento novo no que a IA escreve.
@@ -218,7 +220,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
             ))}
           </nav>
           <div className="centro-previa">
-            <Previa estado={estado} projeto={projeto} ponte={ponte} cena={cena} frente={frente} sobre={cursores}
+            <Previa estado={estado} projeto={projeto} ponte={ponte} cena={cena} frente={frente} sobre={cursores} montar={cursores ? geracao : undefined}
               acoes={inteiro && <button className="link" aria-expanded={linha} onClick={() => setLinha(!linha)}>Linha do tempo {linha ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>} />
           </div>
         </div>

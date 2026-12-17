@@ -22,7 +22,7 @@ export function usePrevia() {
       else if (d.tipo === "tocando") setTocando(d.tocando);
       else if (d.tipo === "elementos" && Array.isArray(d.caixas)) {
         const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1.2, Math.max(-0.2, v)) : 0);
-        const caixas = d.caixas.slice(0, 6).map((c: Caixa) => ({ x: num(c.x), y: num(c.y), w: num(c.w), h: num(c.h), texto: typeof c.texto === "string" ? c.texto.slice(0, 80) : undefined, cor: typeof c.cor === "string" ? c.cor.slice(0, 40) : undefined, imagem: c.imagem === true || undefined }));
+        const caixas = d.caixas.slice(0, 10).filter((c: Caixa) => typeof c?.id === "string").map((c: Caixa) => ({ id: c.id.slice(0, 300), x: num(c.x), y: num(c.y), w: num(c.w), h: num(c.h), texto: typeof c.texto === "string" ? c.texto.slice(0, 80) : undefined, cor: typeof c.cor === "string" ? c.cor.slice(0, 40) : undefined, imagem: c.imagem === true || undefined }));
         setElementos({ n: Date.now(), caixas });
       }
     };
@@ -38,7 +38,9 @@ export function usePrevia() {
     enviar({ tocar: sim });
     setTocando(sim);
   }, []);
-  return { ref, info, quadro, tocando, ir, tocar, elementos };
+  /** Monta a peça na prévia (?montar): escrever, estilo ou animar. */
+  const mandar = useCallback((acao: "escrever" | "estilo" | "animar", id?: string, ms?: number) => enviar({ fm: { acao, id, ms } }), []);
+  return { ref, info, quadro, tocando, ir, tocar, elementos, mandar };
 }
 export type Ponte = ReturnType<typeof usePrevia>;
 
@@ -47,9 +49,9 @@ export const mmssQ = (q: number, fps: number) => `${doisDigitos(q / fps / 60)}:$
 
 /**
  * O vídeo 9:16 rodando no Vite da oficina. Recarrega sozinho a cada arquivo que a IA salva.
- * cena = só a cena N; frente = o que aparece no lugar do vídeo; sobre = o que fica por cima (cursores da IA); acoes = botões extras na linha dos controles.
+ * cena = só a cena N; montar = número da geração: cada peça nova espera o cursor da IA para surgir; frente = o que aparece no lugar do vídeo; sobre = o que fica por cima (cursores da IA); acoes = botões extras na linha dos controles.
  */
-export function Previa({ estado, projeto, ponte, cena, frente, sobre, acoes }: { estado: Estado; projeto: Projeto; ponte: Ponte; cena?: number; frente?: ReactNode; sobre?: ReactNode; acoes?: ReactNode }) {
+export function Previa({ estado, projeto, ponte, cena, frente, sobre, acoes, montar }: { estado: Estado; projeto: Projeto; ponte: Ponte; cena?: number; frente?: ReactNode; sobre?: ReactNode; acoes?: ReactNode; montar?: number }) {
   const { info, quadro, tocando, ir, tocar } = ponte;
   const fps = info?.fps ?? 30;
   const total = info?.total ?? 0;
@@ -58,7 +60,7 @@ export function Previa({ estado, projeto, ponte, cena, frente, sobre, acoes }: {
       <div className="quadro-area">
         <div className="quadro">
           {frente ?? (estado.oficina === "pronta" ? (
-            <iframe key={cena ?? 0} ref={ponte.ref} title={cena ? `Prévia da cena ${cena}` : "Prévia do vídeo"} src={`${estado.previa}/${projeto.id}/previa.html?sem-controles${cena ? `&cena=${cena}` : ""}`} allow="autoplay; fullscreen" />
+            <iframe key={cena ?? 0} ref={ponte.ref} title={cena ? `Prévia da cena ${cena}` : "Prévia do vídeo"} src={`${estado.previa}/${projeto.id}/previa.html?sem-controles${cena ? `&cena=${cena}` : ""}${montar ? `&montar&g=${montar}` : ""}`} allow="autoplay; fullscreen" />
           ) : (
             <div className="vazio">{estado.oficina === "erro" ? "O motor de vídeo não instalou." : "Instalando o motor de vídeo. Na primeira vez leva alguns minutos."}</div>
           ))}
