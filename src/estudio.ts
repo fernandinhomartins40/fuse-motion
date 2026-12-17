@@ -1,7 +1,7 @@
 // Estúdio: voz -> autor (monta as cenas, arquivo por arquivo) -> revisor. Cada passo vira um evento para a tela,
 // que mostra a prévia recarregando a cada arquivo salvo. A conta é sempre a escolhida pelo dono.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { atualizarPrevia, cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
 import { arquivosDoDono, atualizarProjeto, gravarJson, lerJson, lerProjeto, OFICINA, pastaProjeto, segundosDasFalas, type Projeto } from "./config.js";
@@ -14,7 +14,7 @@ import { comandoLivre, leituraLivre } from "./permissao.js";
 import { fotografar, prepararEstilo, type Fotografada } from "./referencia.js";
 import { renderizar } from "./render.js";
 import { resumirEntrada } from "./util.js";
-import { gerarNarracao, vozEmDia } from "./voz.js";
+import { gerarNarracao, VOZ_PADRAO, vozEmDia } from "./voz.js";
 
 export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "clipes" | "revisor" | "render";
 export type Evento =
@@ -196,7 +196,7 @@ function promptAutor(p: Projeto, material: { codigo: boolean; quadros: string[] 
     REGRAS_DE_TRABALHO,
     FALA_COM_O_DONO,
     `- Não mexa em node_modules, versoes, revisao, estilo, fuse-motion.json, conversa.json, roteiro.json nem em public/audio.`,
-    `- A narração não é sua: o app gera a voz com as falas e a voz escolhidas no passo "Roteiro e voz", e o nome e o site vêm do passo "Marca". Não procure chaves nem tente gerar voz. Se o dono pedir narração, outra voz, outra fala ou outro nome, diga em uma frase onde mudar e que depois é só pedir aqui de novo: o app refaz a narração e você ajusta as cenas.`,
+    `- ${REGRA_DO_APP}`,
   ]
     .filter((l) => l !== "")
     .join("\n")
@@ -251,6 +251,52 @@ export function imagensQueFaltam(pasta: string): { arquivo: string; descricao: s
     .filter((i): i is { arquivo: string; descricao: string } => /^[\w-]{1,60}\.png$/.test(i?.arquivo) && typeof i?.descricao === "string" && i.descricao.trim() !== "")
     .filter((i) => !existsSync(join(pasta, "public", "imagens", i.arquivo)))
     .slice(0, 6);
+}
+
+/**
+ * O que a IA pede ao app e só o app faz (a IA não recebe chave): falas, voz, nome e site. Ela grava PEDIDO_AO_APP na pasta
+ * do vídeo; o app confere, aplica no projeto e apaga o arquivo. Devolve o que mudou e o que ficou de fora, para a IA saber.
+ */
+export const PEDIDO_AO_APP = "pedido-ao-app.json";
+const REGRA_DO_APP = `Narração, falas, nome e site: quem gera a voz é o app; você não recebe chave nem chama serviço de voz (não procure). Quando o dono pedir narração, outra voz, outra fala, outro nome ou site, grave ${PEDIDO_AO_APP} na pasta do vídeo com só o que muda: {"falas": [uma por cena, na mesma quantidade de cenas], "voz": "elevenlabs" | "openai" | "nenhuma", "nome": "...", "site": "..."}. Fala é o texto que a voz diz: escreva como se fala. Quando o seu turno acabar, o app aplica, gera a narração e te chama de novo para acertar as cenas.`;
+export function aplicarPedidoAoApp(id: string): { mudou: string[]; recusado: string[] } | undefined {
+  const arquivo = join(pastaProjeto(id), PEDIDO_AO_APP);
+  const p = lerProjeto(id);
+  if (!p || !existsSync(arquivo)) return undefined;
+  const mudou: string[] = [], recusado: string[] = [];
+  let pedido: { falas?: unknown; voz?: unknown; vozId?: unknown; nome?: unknown; site?: unknown };
+  try {
+    pedido = JSON.parse(readFileSync(arquivo, "utf8"));
+  } catch {
+    pedido = {};
+    recusado.push(`${PEDIDO_AO_APP} não é um JSON válido`);
+  }
+  rmSync(arquivo, { force: true });
+  const texto = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+  const campos: Partial<Projeto> = {};
+  if (pedido.falas !== undefined) {
+    const falas = Array.isArray(pedido.falas) ? pedido.falas.map((f) => texto(f, 400)) : [];
+    if (falas.length === p.roteiro.falas.length && falas.every(Boolean)) {
+      campos.roteiro = { ...p.roteiro, falas: falas as string[] };
+      mudou.push("as falas");
+    } else recusado.push(`as falas: mande exatamente ${p.roteiro.falas.length}, uma por cena, nenhuma vazia`);
+  }
+  if (pedido.voz !== undefined) {
+    const provedor = pedido.voz;
+    if (provedor !== "elevenlabs" && provedor !== "openai" && provedor !== "nenhuma") recusado.push('a voz: use "elevenlabs", "openai" ou "nenhuma"');
+    else if (provedor !== "nenhuma" && !lerChave(provedor)) recusado.push(`a voz: o dono ainda não colocou a chave da ${provedor === "openai" ? "OpenAI" : "ElevenLabs"} (Contas e equipe)`);
+    else {
+      campos.voz = { provedor, vozId: provedor === "nenhuma" ? "" : (texto(pedido.vozId, 60) ?? (provedor === p.voz.provedor ? p.voz.vozId : "") ?? "") || VOZ_PADRAO[provedor] };
+      mudou.push(provedor === "nenhuma" ? "sem narração" : `a voz (${provedor === "openai" ? "OpenAI" : "ElevenLabs"})`);
+    }
+  }
+  const nome = texto(pedido.nome, 80), site = texto(pedido.site, 120);
+  if (nome || site) {
+    campos.marca = { ...p.marca, ...(nome && { nome }), ...(site && { site }) };
+    mudou.push(nome && site ? "o nome e o site" : nome ? "o nome" : "o site");
+  }
+  if (Object.keys(campos).length) atualizarProjeto(id, campos);
+  return { mudou, recusado };
 }
 
 /** As linhas "1. …" da resposta, uma por cena. Cena sem linha fica vazia. */
@@ -377,7 +423,8 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
     const faltavam = !!ajuste && cenasDoProjeto(id).some((pronta) => !pronta); // "continuar": no fim também confere
     // Com vídeo gravado, a voz é a da pessoa no vídeo: a narração por cima ficaria duplicada.
     const comGravado = existsSync(join(pastaProjeto(id), "videos.json")) && lerJson<unknown[]>(join(pastaProjeto(id), "videos.json")).length > 0;
-    const narrar: Projeto = comGravado ? { ...p, voz: { provedor: "nenhuma", vozId: "" } } : p;
+    const narrarDe = (q: Projeto): Projeto => (comGravado ? { ...q, voz: { provedor: "nenhuma", vozId: "" } } : q);
+    const narrar = narrarDe(p);
     // A IA não gera voz: quem gera é o app, com a voz e as falas do passo Roteiro e voz. Mudou algo lá depois do vídeo
     // pronto: a narração é refeita antes do pedido, sem refazer as cenas (elas esticam sozinhas pela duração da fala).
     let vozNova = false;
@@ -413,8 +460,28 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
       plano = lerPlano(r, p.roteiro.falas.length);
       if (plano.some(Boolean)) emitir(id, { tipo: "plano", cenas: plano });
     } else if (!faltavam) {
-      const pedidoAgora = vozNova ? `O app acabou de gerar a narração de novo com as falas e a voz atuais (src/narracao.json); cada cena já dura o tempo da sua fala. Confira se os textos de cada cena combinam com a fala nova. Depois: ${ajuste}` : ajuste;
+      const pedidoAgora = `${vozNova ? "O app acabou de gerar a narração de novo com as falas e a voz atuais (src/narracao.json); cada cena já dura o tempo da sua fala. Confira se os textos de cada cena combinam com a fala nova. Depois: " : ""}${ajuste}\n\n(${REGRA_DO_APP})`;
       await turno(p, "autor", autor, semConversa ? `${completo}\n\n# Agora\nEste vídeo já existe: leia as cenas e faça só isto: ${pedidoAgora}` : pedidoAgora, t);
+      // A IA pediu ao app falas, voz, nome ou site: o app aplica, gera a narração e devolve para ela acertar as cenas.
+      const doApp = aplicarPedidoAoApp(id);
+      if (doApp) {
+        const novo = lerProjeto(id)!;
+        Object.assign(p, { roteiro: novo.roteiro, voz: novo.voz, marca: novo.marca });
+        let gerou = false;
+        if (!vozEmDia(narrarDe(p))) {
+          emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: p.voz.provedor === "nenhuma" || comGravado ? "Calculando os tempos das falas…" : "Gerando a narração com a voz escolhida…" });
+          await gerarNarracao(narrarDe(p), (i, tx) => emitir(id, { tipo: "log", agente: "voz", texto: `fala ${i + 1}: ${tx}` }));
+          gerou = true;
+          if (t.abort.signal.aborted) throw new Error("Parado.");
+        }
+        emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: "Acertando as cenas…" });
+        await turno(p, "autor", autor, [
+          doApp.mudou.length ? `O app aplicou: ${doApp.mudou.join(", ")}.` : "",
+          doApp.recusado.length ? `O app não aplicou ${doApp.recusado.join("; ")}.` : "",
+          gerou ? (narrarDe(p).voz.provedor === "nenhuma" ? "Os tempos das falas foram recalculados." : "A narração foi gerada agora (public/audio/falas e src/narracao.json); cada cena já dura o tempo da sua fala.") : "",
+          "Ajuste as cenas para combinar (textos com o nome e as falas novas, animações no ritmo da voz) e diga ao dono, em até 2 frases, o que mudou. Se algo não foi aplicado, diga o que ele precisa fazer.",
+        ].filter(Boolean).join(" "), t);
+      }
     }
     // Uma cena por vez, até não sobrar rascunho: o dono vê uma nova a cada pouco e nenhuma fica para trás.
     if (!ajuste || faltavam) {
