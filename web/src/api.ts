@@ -35,6 +35,7 @@ export interface Projeto {
   equipe: Equipe;
   cenas: boolean[]; // uma por cena, true = a IA já criou; vazio = ainda não gerado
   video?: string;
+  legenda?: string;
   marcaId?: string;
   videos: { arquivo: string; segundos: number; fala?: { de: number; ate: number; texto: string }[] }[]; // vídeos gravados pelo dono
   telas: string[];
@@ -49,6 +50,7 @@ export type Evento =
   | { tipo: "mensagem"; agente: Agente | "dono"; texto: string; naFila?: boolean }
   | { tipo: "cena"; n: number; ativa: boolean; pronta: boolean }
   | { tipo: "plano"; cenas: string[] }
+  | { tipo: "legenda"; texto: string }
   | { tipo: "codigo"; arquivo: string; texto: string }
   | { tipo: "parcial"; agente: Agente; texto: string }
   | { tipo: "permissao"; id: string; agente: Agente; ferramenta: string; resumo: string }

@@ -96,7 +96,9 @@ test("a IA pede ao app novas falas e nome: o app aplica, refaz os tempos e devol
     if (texto.includes("# O roteiro")) for (const n of [1, 2]) writeFileSync(join(dir, "src", "cenas", `cena-${n}.tsx`), "export default () => null;");
   });
   await gerar(p.id);
+  let listaAntes = false;
   const pedidos = fingir((dir, texto) => {
+    if (texto.startsWith("coloque o nome")) listaAntes = existsSync(join(dir, "sons.json"));
     if (texto.startsWith("coloque o nome")) writeFileSync(join(dir, "pedido-ao-app.json"), JSON.stringify({ falas: ["No M2 Auto Center é rápido.", "Baixe o app agora."], nome: "M2 Auto Center", voz: "falsa" }));
   });
   await gerar(p.id, "coloque o nome M2 Auto Center e narração");
@@ -104,6 +106,8 @@ test("a IA pede ao app novas falas e nome: o app aplica, refaz os tempos e devol
   assert.deepEqual(depois.roteiro.falas, ["No M2 Auto Center é rápido.", "Baixe o app agora."]);
   assert.equal(depois.marca.nome, "M2 Auto Center");
   assert.match(pedidos[0], /pedido-ao-app\.json/, "a IA sabe como pedir ao app");
+  assert.match(pedidos[0], /sons\.json/, "a IA sabe onde estão os sons");
+  assert.ok(listaAntes, "a lista de sons existe antes de ela começar");
   assert.match(pedidos[1], /O app aplicou: as falas, o nome\. O app não aplicou a voz/);
   assert.equal(existsSync(join(pasta, "pedido-ao-app.json")), false);
   const narracao = JSON.parse(readFileSync(join(pasta, "src", "narracao.json"), "utf8"));

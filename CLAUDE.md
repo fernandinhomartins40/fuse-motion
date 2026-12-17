@@ -23,6 +23,9 @@ Vídeos motion feitos por IA, do estilo ao MP4. Produto separado do Fuseco (`C:\
 - No fim o app fotografa as cenas (`oficina/fotos.mjs`) e ela olha as fotos e conserta. Nunca dar um vídeo por pronto sem essa etapa.
 - O que o dono deu (ideia, regras, logo, imagens) tem de estar no pedido, com o nome de cada arquivo. Nada de exemplo aparece na tela como se fosse dele: `arquivosDoDono` em `src/config.ts`.
 - Os conectores pessoais da conta (Drive, hospedagem) ficam desligados para a IA do app (`src/perfis.ts`).
+- A IA não tem rede nem chave. Tudo que precisa de serviço de fora é o app quem faz, e a IA só escreve o pedido num arquivo: `pedido-ao-app.json` (falas, voz, nome, site; o app gera a narração) e `biblioteca/<id>.mp3` no código (o app copia o som, `src/sons.ts`). Recurso novo para a IA usar segue esse caminho, com teste do pedido chegando ao app.
+- Sons: só CC0, montados por `sons/montar.mjs` (catálogo em `sons/catalogo.json`; os MP3 ficam no release `sons-v1`). Fonte nova só depois de conferir a licença na página de cada arquivo.
+- No fim da geração a IA escreve `legenda.txt` (post para todas as redes: até 280 caracteres, emoji conta 2, de 3 a 5 hashtags) e o app confere (`problemasDaLegenda`).
 
 ## Convenções
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, ChevronUp, Code, FolderOpen, LoaderCircle, Radio, Square, Video, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronUp, Code, Copy, FolderOpen, LoaderCircle, Radio, Square, Video, X } from "lucide-react";
 import { api, type Agente, type Estado, type Evento, type Projeto } from "./api";
 import { Agentes, NOME as NOME_IA, PRINCIPAL, type ProvedorIa } from "./Agentes";
 import { IconeIa } from "./IconeIa";
@@ -48,6 +48,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const [noPalco, setNoPalco] = useState(0);
   const [montando, setMontando] = useState(false);
   const [plano, setPlano] = useState<string[]>([]); // o que vem em cada cena
+  const [legenda, setLegenda] = useState(projeto.legenda ?? "");
   const [foco, setFoco] = useState<number>(); // cena pronta que a IA está mudando agora (pedido do dono ou revisão): a prévia vai até ela
   const [feitos, setFeitos] = useState<Feito[]>([]);
   const [geracao, setGeracao] = useState(1); // muda a cada vídeo gerado do zero: a prévia esquece as peças montadas
@@ -70,6 +71,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
       else if (e.tipo === "parcial") setParcial(e.texto);
       else if (e.tipo === "codigo") setCodigo(e);
       else if (e.tipo === "plano") setPlano(e.cenas);
+      else if (e.tipo === "legenda") setLegenda(e.texto);
       else if (e.tipo === "cena" && aoVivo && e.pronta) {
         setSalvo((n) => n + 1);
         setProntasAgora((l) => (l.at(-1) === e.n ? l : [...l, e.n]));
@@ -309,6 +311,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           {ocupado && trabalhando === "render" && render && <p className="sub">Quadro {render.quadro} de {render.total}</p>}
           {ocupado && codigo && <p className="passo"><LoaderCircle size={15} className="girando" /><span>Montando {emPalavras(codigo.arquivo)}…</span></p>}
           {ocupado && !codigo && trabalhando !== "render" && <Agora key={itens.length} item={itens.at(-1)} />}
+          {!ocupado && legenda && <Legenda texto={legenda} mudar={(t) => { setLegenda(t); void api(`/projetos/${projeto.id}`, "PUT", { legenda: t }).catch((e) => setErro((e as Error).message)); }} />}
           {!ocupado && falha && (
             <div className="parou" role="alert">
               <p>{falha}</p>
@@ -342,6 +345,28 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
         </form>
       </section>
     </main>
+  );
+}
+
+/** A legenda do post: a mesma para todas as redes, até 280 caracteres (o limite do X; emoji conta 2). */
+function Legenda({ texto, mudar }: { texto: string; mudar: (t: string) => void }) {
+  const [copiado, setCopiado] = useState(false);
+  const [rascunho, setRascunho] = useState(texto);
+  useEffect(() => setRascunho(texto), [texto]);
+  const tamanho = [...rascunho].reduce((n, c) => n + (c.codePointAt(0)! > 0xffff ? 2 : 1), 0);
+  return (
+    <div className="legenda">
+      <div className="legenda-cab">
+        <b>Legenda para as redes</b>
+        <small className={tamanho > 280 ? "passou" : ""}>{tamanho}/280</small>
+        <button className="contorno" onClick={() => { void navigator.clipboard.writeText(rascunho); setCopiado(true); setTimeout(() => setCopiado(false), 1800); }}>
+          {copiado ? <Check size={14} /> : <Copy size={14} />} {copiado ? "Copiada" : "Copiar"}
+        </button>
+      </div>
+      <label className="oculto" htmlFor="legenda">Legenda do post</label>
+      <textarea id="legenda" rows={5} value={rascunho} onChange={(e) => setRascunho(e.target.value)} onBlur={() => rascunho !== texto && mudar(rascunho)} />
+      <small>Serve para Instagram, TikTok, Reels, Shorts, Facebook, LinkedIn e X. Para outra, peça no chat.</small>
+    </div>
   );
 }
 

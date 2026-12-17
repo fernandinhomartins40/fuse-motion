@@ -1,7 +1,8 @@
 // Estúdio: voz -> autor (monta as cenas, arquivo por arquivo) -> revisor. Cada passo vira um evento para a tela,
 // que mostra a prévia recarregando a cada arquivo salvo. A conta é sempre a escolhida pelo dono.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { atualizarPrevia, cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
 import { arquivosDoDono, atualizarProjeto, gravarJson, lerJson, lerProjeto, OFICINA, pastaProjeto, segundosDasFalas, type Projeto } from "./config.js";
@@ -14,6 +15,7 @@ import { comandoLivre, leituraLivre } from "./permissao.js";
 import { fotografar, prepararEstilo, type Fotografada } from "./referencia.js";
 import { renderizar } from "./render.js";
 import { resumirEntrada } from "./util.js";
+import { REGRA_SONS, resumoDosSons, sonsNoProjeto } from "./sons.js";
 import { gerarNarracao, VOZ_PADRAO, vozEmDia } from "./voz.js";
 
 export type Agente = "roteiro" | "voz" | "autor" | "imagens" | "clipes" | "revisor" | "render";
@@ -23,6 +25,7 @@ export type Evento =
   | { tipo: "mensagem"; agente: Agente | "dono"; texto: string; naFila?: boolean }
   | { tipo: "cena"; n: number; ativa: boolean; pronta: boolean } // a IA está nesta cena; pronta = já tem versão salva
   | { tipo: "plano"; cenas: string[] } // o que o dono vai ver em cada cena, antes de existir
+  | { tipo: "legenda"; texto: string } // o texto do post nas redes sociais
   | { tipo: "codigo"; arquivo: string; texto: string } // o fim do arquivo que a IA está escrevendo
   | { tipo: "parcial"; agente: Agente; texto: string }
   | { tipo: "permissao"; id: string; agente: Agente; ferramenta: string; resumo: string }
@@ -170,12 +173,12 @@ function promptAutor(p: Projeto, material: { codigo: boolean; quadros: string[] 
     `- Texto: de 1 a 6 palavras por vez, nunca a fala inteira. Título de 130 px para cima (use cabe()), apoio de 44 px para cima, palavra-chave em destaque por cor ou tamanho. Texto sobre cor chapada usa tintaSobre(cor). Nada cortado, nada em cima de texto.`,
     `- Transição: os últimos 8 a 12 quadros levam para a cena seguinte (a forma cresce e vira o fundo, a câmera atravessa, o corte é na batida), como na referência.`,
     `- Fecho: a última cena termina com a marca${p.marca.site ? ", o site" : ""} e a chamada, parados e legíveis por pelo menos 45 quadros, com uma luz ou detalhe ainda vivo.`,
-    `- Som: exporte efeitos nos impactos, com sfx-pop.wav, sfx-ding.wav e sfx-whoosh.wav.`,
+    `- Som, da biblioteca CC0 do Fusemotion (a lista inteira, com descrição e duração, está em sons.json): em src/sons.ts escolha a TRILHA que combina com o estilo, a marca e o ritmo do roteiro (nunca deixe a padrão 'trilha.wav') e o CORTE entre cenas (um whoosh ou uma transição; '' num estilo calmo). Nas cenas, efeito em cada movimento que importa: whoosh quando algo atravessa a tela, clique e toque na interface do celular, subida antes de uma revelação, impacto quando o título ou o logo bate, vinheta no fecho. Escreva 'biblioteca/<id>.mp3' (o app copia o arquivo sozinho: não baixe nem procure nada). Varie de cena para cena, no máximo 3 efeitos por cena, volume entre 0.2 e 0.7.\n${resumoDosSons()}`,
     `- Proibido: emoji, ícone genérico enfileirado, cartão branco com sombra sem função, número ou prova que o dono não deu, texto de exemplo, e o mesmo desenho em todas as cenas.`,
     ``,
     `# Regras técnicas`,
-    `- Cada src/cenas/cena-N.tsx exporta: a cena (export default, sem props, usa useCurrentFrame()), nome (curto, ex.: "Abertura"), minimo (quadros que o desenho precisa, no mínimo o que a fala ocupa; a cena dura o maior dos dois) e efeitos: [[quadro, 'sfx-pop.wav', 0.4]]. O tipo está em src/tempos.ts.`,
-    `- src/cenas/index.ts e src/Video.tsx já juntam cenas, falas, trilha e som de corte: não mude. O que fica por cima do vídeo inteiro vai em src/camada.tsx; tire dele o que não for deste estilo.`,
+    `- Cada src/cenas/cena-N.tsx exporta: a cena (export default, sem props, usa useCurrentFrame()), nome (curto, ex.: "Abertura"), minimo (quadros que o desenho precisa, no mínimo o que a fala ocupa; a cena dura o maior dos dois) e efeitos: [[quadro, 'biblioteca/clique-3.mp3', 0.4]]. O tipo está em src/tempos.ts.`,
+    `- src/cenas/index.ts e src/Video.tsx já juntam cenas, falas, trilha e som de corte: não mude (a trilha e o corte se escolhem em src/sons.ts). O que fica por cima do vídeo inteiro vai em src/camada.tsx; tire dele o que não for deste estilo.`,
     `- Só Remotion, React, three e @react-three/fiber (3D dentro de ThreeCanvas de @remotion/three). Todo movimento sai do quadro atual: nada de CSS animation, setTimeout ou Math.random (use r() ou random()).`,
     `- As peças de src/exemplos são de um app fictício: aproveite a técnica e troque todo texto. Se o cliente não tem app, não mostre celular nem selo de loja.`,
     comImagens
@@ -258,7 +261,7 @@ export function imagensQueFaltam(pasta: string): { arquivo: string; descricao: s
  * do vídeo; o app confere, aplica no projeto e apaga o arquivo. Devolve o que mudou e o que ficou de fora, para a IA saber.
  */
 export const PEDIDO_AO_APP = "pedido-ao-app.json";
-const REGRA_DO_APP = `Narração, falas, nome e site: quem gera a voz é o app; você não recebe chave nem chama serviço de voz (não procure). Quando o dono pedir narração, outra voz, outra fala, outro nome ou site, grave ${PEDIDO_AO_APP} na pasta do vídeo com só o que muda: {"falas": [uma por cena, na mesma quantidade de cenas], "voz": "elevenlabs" | "openai" | "nenhuma", "nome": "...", "site": "..."}. Fala é o texto que a voz diz: escreva como se fala. Quando o seu turno acabar, o app aplica, gera a narração e te chama de novo para acertar as cenas.`;
+const REGRA_DO_APP = `Narração, falas, nome e site: quem gera a voz é o app; você não recebe chave nem chama serviço de voz (não procure). Quando o dono pedir narração, outra voz, outra fala, outro nome ou site, grave ${PEDIDO_AO_APP} na pasta do vídeo com só o que muda: {"falas": [uma por cena, na mesma quantidade de cenas], "voz": "elevenlabs" | "openai" | "nenhuma", "nome": "...", "site": "..."}. Fala é o texto que a voz diz: escreva como se fala. Quando o seu turno acabar, o app aplica, gera a narração e te chama de novo para acertar as cenas. A legenda do post nas redes fica em legenda.txt (até 280 caracteres, emoji conta 2, de 3 a 5 hashtags): se o dono pedir outra, reescreva esse arquivo.`;
 export function aplicarPedidoAoApp(id: string): { mudou: string[]; recusado: string[] } | undefined {
   const arquivo = join(pastaProjeto(id), PEDIDO_AO_APP);
   const p = lerProjeto(id);
@@ -297,6 +300,47 @@ export function aplicarPedidoAoApp(id: string): { mudou: string[]; recusado: str
   }
   if (Object.keys(campos).length) atualizarProjeto(id, campos);
   return { mudou, recusado };
+}
+
+/** O MP4 vai para a pasta Vídeos do Windows (Vídeos > Fusemotion), com o nome do vídeo: o dono acha sem procurar. */
+export function salvarEmVideos(nome: string, mp4: string, pasta = join(homedir(), "Videos", "Fusemotion")): string {
+  mkdirSync(pasta, { recursive: true });
+  const destino = join(pasta, `${nome.replace(/[<>:"/\\|?*\x00-\x1f]/g, "").trim() || "video"}.mp4`);
+  copyFileSync(mp4, destino);
+  rmSync(mp4, { force: true });
+  return destino;
+}
+
+/** Cabe em todas as redes: o X corta em 280 (emoji conta 2), e é o menor de todos. */
+export const LIMITE_LEGENDA = 280;
+export const tamanhoLegenda = (t: string) => [...t].reduce((n, c) => n + (c.codePointAt(0)! > 0xffff ? 2 : 1), 0);
+/** O que falta numa legenda de rede social; vazio = boa. */
+export function problemasDaLegenda(t: string): string[] {
+  const hashtags = t.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+  return [
+    !t.trim() && "está vazia",
+    tamanhoLegenda(t) > LIMITE_LEGENDA && `tem ${tamanhoLegenda(t)} caracteres (o máximo é ${LIMITE_LEGENDA}, emoji conta 2)`,
+    (hashtags.length < 3 || hashtags.length > 5) && `tem ${hashtags.length} hashtags (use de 3 a 5)`,
+    !/\p{Extended_Pictographic}/u.test(t) && "não tem emoji",
+  ].filter((x): x is string => !!x);
+}
+
+const LEGENDA = "legenda.txt";
+/** Depois da revisão a IA, que conhece o vídeo, escreve a legenda do post; o app confere o tamanho e pede de novo uma vez. */
+async function escreverLegenda(p: Projeto, agente: "autor" | "revisor", conta: Conta, t: Trabalho): Promise<void> {
+  const arquivo = join(pastaProjeto(p.id), LEGENDA);
+  emitir(p.id, { tipo: "etapa", agente: "revisor", status: "trabalhando", frase: "Escrevendo a legenda para as redes…" });
+  const pedido = `Grave ${LEGENDA} na pasta do vídeo com a legenda do post para Instagram, TikTok, Reels, Shorts, Facebook, LinkedIn e X: a mesma serve para todas. Em português do Brasil, no tom da marca ${p.marca.nome}${p.marca.site ? ` (site ${p.marca.site})` : ""}. Primeira linha que prende (é o que aparece antes do "mais"), uma frase com o benefício, uma chamada para ação clara, de 2 a 4 emojis que combinem e no fim de 3 a 5 hashtags (a da marca, a do ramo e as da cidade ou do público, se o roteiro disser). No máximo ${LIMITE_LEGENDA} caracteres contando tudo (emoji conta 2), sem promessa nem número que o dono não deu. Só a legenda no arquivo, sem aspas nem explicação.`;
+  await turno(p, agente, conta, pedido, t, "revisor", "medium");
+  let texto = existsSync(arquivo) ? readFileSync(arquivo, "utf8").trim() : "";
+  const problemas = problemasDaLegenda(texto);
+  if (problemas.length) {
+    await turno(p, agente, conta, `A legenda em ${LEGENDA} ${problemas.join(", ")}. Reescreva o arquivo corrigindo isso.`, t, "revisor", "medium");
+    texto = existsSync(arquivo) ? readFileSync(arquivo, "utf8").trim() : "";
+  }
+  atualizarProjeto(p.id, { legenda: texto });
+  emitir(p.id, { tipo: "legenda", texto });
+  emitir(p.id, { tipo: "etapa", agente: "revisor", status: "feito", frase: problemasDaLegenda(texto).length ? "Legenda escrita (confira o tamanho)" : "Legenda pronta para as redes" });
 }
 
 /** As linhas "1. …" da resposta, uma por cena. Cena sem linha fica vazia. */
@@ -352,6 +396,8 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
         emitir(p.id, { tipo: "log", agente: falaComo, texto: `${nome} · ${resumirEntrada(entrada)}`, arquivo: arquivo && basename(arquivo) });
       },
       resultado: (idUso) => {
+        // Som da biblioteca escrito agora: o arquivo chega na prévia sem esperar o fim do turno.
+        if (escritas.has(idUso)) void sonsNoProjeto(pasta).catch((e) => emitir(p.id, { tipo: "log", agente: falaComo, texto: `som · ${(e as Error).message}` }));
         const n = numeroDaCena(escritas.get(idUso) ?? "");
         if (n && escritas.delete(idUso)) emitir(p.id, { tipo: "cena", n, ativa: n === cena, pronta: cenaPronta(p.id, n) });
       },
@@ -382,6 +428,14 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
     },
   });
   if (cena) emitir(p.id, { tipo: "cena", n: cena, ativa: false, pronta: cenaPronta(p.id, cena) });
+  // A IA reescreveu a legenda a pedido do dono: o app guarda e mostra.
+  const legenda = existsSync(join(pasta, LEGENDA)) ? readFileSync(join(pasta, LEGENDA), "utf8").trim() : "";
+  if (legenda && legenda !== lerProjeto(p.id)?.legenda) {
+    atualizarProjeto(p.id, { legenda });
+    emitir(p.id, { tipo: "legenda", texto: legenda });
+  }
+  const semSom = await sonsNoProjeto(pasta).catch((e) => (emitir(p.id, { tipo: "log", agente: falaComo, texto: `som · ${(e as Error).message}` }), []));
+  if (semSom.length) emitir(p.id, { tipo: "log", agente: falaComo, texto: `sons fora da biblioteca · ${semSom.join(", ")}` });
   // Mesmo parado no meio, o próximo pedido continua a conversa. No roteiro quem grava é ajustarRoteiro: gravar o projeto
   // aqui regravava roteiro.json com as falas antigas, por cima do que a IA acabou de escrever.
   if (agente !== "roteiro") atualizarProjeto(p.id, { sessoes: p.sessoes });
@@ -402,6 +456,7 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
   trabalhos.set(id, t);
   if (!ajuste) historico.set(id, []);
   else atualizarPrevia(id);
+  await sonsNoProjeto(pastaProjeto(id)).catch(() => []); // sons.json antes do primeiro turno: a IA escolhe por ele
   if (pedido) emitir(id, { tipo: "mensagem", agente: "dono", texto: pedido });
   let atual: Agente = ajuste ? "autor" : "voz";
   try {
@@ -460,7 +515,7 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
       plano = lerPlano(r, p.roteiro.falas.length);
       if (plano.some(Boolean)) emitir(id, { tipo: "plano", cenas: plano });
     } else if (!faltavam) {
-      const pedidoAgora = `${vozNova ? "O app acabou de gerar a narração de novo com as falas e a voz atuais (src/narracao.json); cada cena já dura o tempo da sua fala. Confira se os textos de cada cena combinam com a fala nova. Depois: " : ""}${ajuste}\n\n(${REGRA_DO_APP})`;
+      const pedidoAgora = `${vozNova ? "O app acabou de gerar a narração de novo com as falas e a voz atuais (src/narracao.json); cada cena já dura o tempo da sua fala. Confira se os textos de cada cena combinam com a fala nova. Depois: " : ""}${ajuste}\n\n(${REGRA_DO_APP} ${REGRA_SONS})`;
       await turno(p, "autor", autor, semConversa ? `${completo}\n\n# Agora\nEste vídeo já existe: leia as cenas e faça só isto: ${pedidoAgora}` : pedidoAgora, t);
       // A IA pediu ao app falas, voz, nome ou site: o app aplica, gera a narração e devolve para ela acertar as cenas.
       const doApp = aplicarPedidoAoApp(id);
@@ -537,12 +592,14 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
         });
         if (vez === 2 && !fotos.some((c) => c.erro)) break; // a segunda vez é só para o que ainda quebra
         emitir(id, { tipo: "etapa", agente: "revisor", status: "trabalhando", frase: "Olhando cada cena e melhorando…" });
-        const texto = promptRevisao(p, fotos, material.quadros);
+        const fora = await sonsNoProjeto(pastaProjeto(id)).catch(() => []);
+        const texto = promptRevisao(p, fotos, material.quadros) + (fora.length ? `\n\nEstes sons não existem na biblioteca e vão quebrar o render: ${fora.join(", ")}. Troque por ids de sons.json.` : "");
         // Mesma conta da animação: continua a conversa dela, que já conhece o estilo e as cenas.
         await turno(p, quem.id === autor.id ? "autor" : "revisor", quem, texto, t, "revisor");
       }
       emitir(id, { tipo: "etapa", agente: "revisor", status: "feito", frase: "Cenas conferidas" });
       await atender();
+      await escreverLegenda(p, quem.id === autor.id ? "autor" : "revisor", quem, t);
     }
     emitir(id, { tipo: "fim", ok: true });
   } catch (e) {
@@ -563,6 +620,8 @@ export async function render(id: string): Promise<void> {
   trabalhos.set(id, t);
   try {
     emitir(id, { tipo: "etapa", agente: "render", status: "trabalhando", frase: "Renderizando o MP4…" });
+    const fora = await sonsNoProjeto(pastaProjeto(id));
+    if (fora.length) throw new Error(`O vídeo usa sons que não existem na biblioteca (${fora.join(", ")}). Peça no chat para a IA trocar.`);
     let ultimo = 0;
     const avancar = (quadro: number, total: number) => {
       if (Math.abs(quadro - ultimo) >= 10 || quadro === total) emitir(id, { tipo: "render", quadro: (ultimo = quadro), total });
@@ -574,9 +633,12 @@ export async function render(id: string): Promise<void> {
       ultimo = 0;
       return renderizar(id, avancar, t.abort.signal);
     });
-    atualizarProjeto(id, { video });
-    emitir(id, { tipo: "etapa", agente: "render", status: "feito", frase: "Vídeo pronto, áudio masterizado" });
-    emitir(id, { tipo: "fim", ok: true, video });
+    const salvo = salvarEmVideos(p.nome, video);
+    const legenda = lerProjeto(id)?.legenda;
+    if (legenda) writeFileSync(salvo.replace(/\.mp4$/, " - legenda.txt"), legenda + "\n");
+    atualizarProjeto(id, { video: salvo });
+    emitir(id, { tipo: "etapa", agente: "render", status: "feito", frase: "Vídeo pronto, salvo em Vídeos > Fusemotion" });
+    emitir(id, { tipo: "fim", ok: true, video: salvo });
   } catch (e) {
     emitir(id, { tipo: "etapa", agente: "render", status: "erro", frase: (e as Error).message });
     emitir(id, { tipo: "fim", ok: false, erro: (e as Error).message });

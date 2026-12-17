@@ -4,6 +4,7 @@ import './fontes';
 import { Camada } from './camada';
 import { CAPITULOS } from './cenas';
 import narracao from './narracao.json';
+import { CORTE, TRILHA, VOLUME_CORTE, VOLUME_TRILHA } from './sons';
 import { C, FPS } from './tema';
 import { duracao, ENTRA_FALA, type Efeito } from './tempos';
 
@@ -17,7 +18,7 @@ export const CENAS = CAPITULOS.map((c, i) => ({ nome: c.nome, inicio: INICIO[i],
 const FALAS = narracao.segundos.slice(0, CAPITULOS.length).map((s, i) => [INICIO[i] + ENTRA_FALA, INICIO[i] + ENTRA_FALA + Math.ceil(s * FPS)]);
 
 const SFX: Efeito[] = [
-  ...INICIO.slice(1).map((q): Efeito => [q - 3, 'sfx-whoosh.wav', 0.45]),
+  ...(CORTE ? INICIO.slice(1).map((q): Efeito => [q - 3, CORTE, VOLUME_CORTE]) : []),
   ...CAPITULOS.flatMap((c, i) => (c.efeitos ?? []).map(([q, arq, v]): Efeito => [INICIO[i] + q, arq, v])),
 ];
 export const EFEITOS = SFX.map(([q]) => q);
@@ -39,7 +40,7 @@ export const Video: React.FC = () => {
         </Sequence>
       ))}
       <Camada f={f} total={TOTAL} atual={Math.max(0, INICIO.filter((q) => f >= q).length - 1)} cenas={CENAS} />
-      <Audio src={staticFile('audio/trilha.wav')} volume={volumeTrilha} />
+      <Audio src={staticFile(`audio/${TRILHA}`)} volume={(f) => volumeTrilha(f) * VOLUME_TRILHA} loop />
       {narracao.temVoz && FALAS.map(([de], i) => (
         <Sequence key={`fala${i}`} from={de}>
           <Audio src={staticFile(`audio/falas/${i}.mp3`)} />

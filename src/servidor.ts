@@ -310,6 +310,11 @@ app.put("/api/projetos/:id", async (req, res) => {
     const pronuncia = Object.fromEntries(Object.entries(b.roteiro.pronuncia ?? {}).map(([k, v]) => [String(k), String(v)]).filter(([k, v]) => k && v));
     p.roteiro = { falas, pronuncia, pedido: String(b.roteiro.pedido ?? "").slice(0, 4000) };
   }
+  if (typeof b.legenda === "string") {
+    const legenda = b.legenda.slice(0, 2200);
+    p.legenda = legenda;
+    writeFileSync(join(pastaProjeto(p.id), "legenda.txt"), legenda); // a IA lê a versão do dono, não a velha
+  }
   if (b.voz && ["elevenlabs", "openai", "nenhuma"].includes(b.voz.provedor)) p.voz = { provedor: b.voz.provedor, vozId: String(b.voz.vozId ?? "").slice(0, 60) };
   if (b.equipe) p.equipe = lerEquipe(b.equipe);
   salvarProjeto(p);

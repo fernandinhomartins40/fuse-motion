@@ -48,8 +48,13 @@ export function videoFeito(id: string): boolean {
   return existsSync(join(pastaProjeto(id), "src", "Video.tsx")) && (cenas.length === 0 || cenas.some(Boolean));
 }
 
-/** A prévia de cada vídeo é uma cópia da do molde: vídeo feito numa versão antiga recebe a montagem atual dos cursores. */
+/**
+ * A prévia de cada vídeo é uma cópia da do molde: vídeo feito numa versão antiga recebe a montagem atual dos cursores.
+ * Sem src/sons.ts (antes da biblioteca de sons), recebe também o Video.tsx que lê a trilha e o corte dali.
+ */
 export function atualizarPrevia(id: string): void {
+  const src = join(pastaProjeto(id), "src");
+  if (existsSync(join(src, "Video.tsx")) && !existsSync(join(src, "sons.ts"))) for (const n of ["sons.ts", "Video.tsx"]) cpSync(join(MOLDE, "src", n), join(src, n));
   for (const n of ["previa.tsx", "previa.html", "tsconfig.json"]) {
     const de = join(MOLDE, n), para = join(pastaProjeto(id), n);
     if (!existsSync(para) || readFileSync(para, "utf8") !== readFileSync(de, "utf8")) cpSync(de, para);
