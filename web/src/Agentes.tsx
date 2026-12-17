@@ -18,8 +18,9 @@ interface Ponto { x: number; y: number; clique: number; visivel: boolean; ms?: n
 const dentro = (v: number) => Math.min(92, Math.max(4, v));
 export const nomeDa = (c: Caixa) => (c.texto ? `"${c.texto.length > 28 ? `${c.texto.slice(0, 28)}…` : c.texto}"` : c.imagem ? "Imagem" : c.w > 0.9 && c.h > 0.9 ? "Fundo" : "Forma");
 /** Quanto tempo a peça leva para surgir: texto pelo número de letras. */
-export const tempoDe = (c: Caixa) => (c.texto ? Math.min(2200, Math.max(450, c.texto.length * 70)) : c.w > 0.9 && c.h > 0.9 ? 900 : 650);
-const CHEGAR = 650, PINTAR = 550;
+export const tempoDe = (c: Caixa) => (c.texto ? Math.min(4000, Math.max(900, c.texto.length * 120)) : c.w > 0.9 && c.h > 0.9 ? 1600 : 1200);
+// Devagar de propósito: o dono vê cada peça chegar, ficar em cinza e só então ganhar a cor.
+const CHEGAR = 900, CINZA = 900, PINTAR = 1300;
 
 export function Agentes({ provedor, papel, salvo, elementos, mandar, aoMontar }: { provedor: ProvedorIa; papel: string; salvo: number; elementos?: { n: number; caixas: Caixa[] }; mandar: (acao: Acao, id?: string, ms?: number) => void; aoMontar: (montando: boolean) => void }) {
   const [ia, setIa] = useState<Ponto>({ x: 46, y: 40, clique: 0, visivel: true });
@@ -56,14 +57,14 @@ export function Agentes({ provedor, papel, salvo, elementos, mandar, aoMontar }:
     });
     depois(CHEGAR + ms, () => {
       setSel({ ...c, rotulo: nomeDa(c), n: Date.now() });
-      setCor({ x: dentro(x1 - 6), y: dentro(y + 6), clique: 0, visivel: true, ms: 350 });
+      setCor({ x: dentro(x1 - 6), y: dentro(y + 6), clique: 0, visivel: true, ms: CINZA - 100 });
     });
-    depois(CHEGAR + ms + 380, () => {
+    depois(CHEGAR + ms + CINZA, () => {
       setCor((p) => ({ ...p, clique: Date.now() }));
       if (c.cor) setMancha({ cor: c.cor, x: x1, y, n: Date.now() });
       mandar("estilo", c.id);
     });
-    depois(CHEGAR + ms + 380 + PINTAR, proximo);
+    depois(CHEGAR + ms + CINZA + PINTAR, proximo);
   };
 
   useEffect(() => {
@@ -73,7 +74,11 @@ export function Agentes({ provedor, papel, salvo, elementos, mandar, aoMontar }:
     aoMontar(true);
     proximo();
   }, [elementos]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => relogios.current.forEach(clearTimeout), []);
+  // Saiu da tela no meio da montagem: a cena não fica presa em "montando".
+  useEffect(() => () => {
+    relogios.current.forEach(clearTimeout);
+    if (andando.current) aoMontar(false);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Os de apoio somem 2 s depois de agir; a seleção, 2,5 s depois de feita.
   useEffect(() => {

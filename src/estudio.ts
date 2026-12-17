@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
+import { atualizarPrevia, cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
 import { arquivosDoDono, atualizarProjeto, gravarJson, lerJson, lerProjeto, OFICINA, pastaProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { equipeDe, listarContas, motorDe, type Conta } from "./contas.js";
 import { lerChave } from "./chaves.js";
@@ -354,6 +354,7 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
   const t: Trabalho = { abort: new AbortController(), permissoes: new Map(), fila };
   trabalhos.set(id, t);
   if (!ajuste) historico.set(id, []);
+  else atualizarPrevia(id);
   if (pedido) emitir(id, { tipo: "mensagem", agente: "dono", texto: pedido });
   let atual: Agente = ajuste ? "autor" : "voz";
   try {

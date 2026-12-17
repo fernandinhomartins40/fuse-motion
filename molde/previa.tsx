@@ -69,7 +69,7 @@ async function carregar(): Promise<Filme> {
  * os de antes e manda as caixas (de 0 a 1 na tela) para o estúdio mover o cursor da IA até lá.
  * Com ?montar (o estúdio mostra a IA criando): pausa num quadro em que a cena está montada, esconde cada peça nova e
  * espera o cursor: "escrever" faz a peça surgir (texto letra por letra, o resto pintado), em cinza; "estilo" dá a cor;
- * "animar" volta a tocar. Se o estúdio não mandar nada, tudo aparece sozinho depois de 30 s.
+ * "animar" volta a tocar. Se o estúdio não mandar nada, tudo aparece sozinho depois de 90 s.
  */
 type Caixa = { id: string; x: number; y: number; w: number; h: number; texto?: string; cor?: string; imagem?: boolean };
 let jogador: { p: PlayerRef | null; total: number } | undefined;
@@ -84,7 +84,7 @@ let soltar: ReturnType<typeof setTimeout> | undefined;
 const css = document.createElement('style');
 css.textContent = `[data-fm="oculto"] { visibility: hidden !important; }
 [data-fm="cinza"] { visibility: visible !important; filter: grayscale(1) brightness(1.25) !important; }
-[data-fm="cor"] { visibility: visible !important; transition: filter .5s ease-out; }`;
+[data-fm="cor"] { visibility: visible !important; transition: filter 1.1s ease-out; }`;
 document.head.append(css);
 
 function soltarTudo() {
@@ -144,7 +144,7 @@ function procurarNovos() {
   avisar({ tipo: 'elementos', caixas: caixas.filter((c) => escolhidas.has(c)) });
   if (montar) {
     clearTimeout(soltar);
-    soltar = setTimeout(soltarTudo, 30_000);
+    soltar = setTimeout(soltarTudo, 90_000); // 8 peças devagar levam até ~1 min
   }
 }
 
@@ -174,13 +174,13 @@ function estilizar(id: string) {
   if (!el) return;
   el.setAttribute('data-fm', 'cor');
   pecas.delete(id);
-  setTimeout(() => el.getAttribute('data-fm') === 'cor' && el.removeAttribute('data-fm'), 600);
+  setTimeout(() => el.getAttribute('data-fm') === 'cor' && el.removeAttribute('data-fm'), 1200);
 }
 
 addEventListener('message', (e) => {
   const m = e.data?.fm;
   if (!montar || e.source !== parent || !m) return;
-  if (m.acao === 'escrever' && typeof m.id === 'string') escrever(m.id, Math.min(3000, Math.max(200, Number(m.ms) || 700)));
+  if (m.acao === 'escrever' && typeof m.id === 'string') escrever(m.id, Math.min(5000, Math.max(200, Number(m.ms) || 700)));
   else if (m.acao === 'estilo' && typeof m.id === 'string') estilizar(m.id);
   else if (m.acao === 'animar') {
     clearTimeout(soltar);

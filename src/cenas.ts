@@ -48,6 +48,14 @@ export function videoFeito(id: string): boolean {
   return existsSync(join(pastaProjeto(id), "src", "Video.tsx")) && (cenas.length === 0 || cenas.some(Boolean));
 }
 
+/** A prévia de cada vídeo é uma cópia da do molde: vídeo feito numa versão antiga recebe a montagem atual dos cursores. */
+export function atualizarPrevia(id: string): void {
+  for (const n of ["previa.tsx", "previa.html", "tsconfig.json"]) {
+    const de = join(MOLDE, n), para = join(pastaProjeto(id), n);
+    if (!existsSync(para) || readFileSync(para, "utf8") !== readFileSync(de, "utf8")) cpSync(de, para);
+  }
+}
+
 /** Guarda a versão anterior em versoes/ e deixa um rascunho por fala, com o código do molde atual. */
 export function prepararCenas(id: string, falas: string[]): void {
   const pasta = pastaProjeto(id);
@@ -61,7 +69,7 @@ export function prepararCenas(id: string, falas: string[]): void {
     for (const n of readdirSync(src)) if (!GUARDAR.has(n)) rmSync(join(src, n), { recursive: true, force: true, maxRetries: 3 });
     cpSync(join(MOLDE, "src"), src, { recursive: true, filter: (de) => !GUARDAR.has(de.split(/[\\/]/).at(-1)!) });
   });
-  for (const n of ["previa.tsx", "previa.html", "tsconfig.json"]) cpSync(join(MOLDE, n), join(pasta, n));
+  atualizarPrevia(id);
   // Arquivos novos do molde (sons, fontes, exemplo), sem tocar nos do dono; e as telas de exemplo dos vídeos antigos saem.
   cpSync(join(MOLDE, "public"), join(pasta, "public"), { recursive: true, force: false });
   const telas = join(pasta, "public", "telas");

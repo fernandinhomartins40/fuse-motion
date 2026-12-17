@@ -48,6 +48,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const [noPalco, setNoPalco] = useState(0);
   const [montando, setMontando] = useState(false);
   const [plano, setPlano] = useState<string[]>([]); // o que vem em cada cena
+  const [foco, setFoco] = useState<number>(); // cena pronta que a IA está mudando agora (pedido do dono ou revisão): a prévia vai até ela
   const [feitos, setFeitos] = useState<Feito[]>([]);
   const [geracao, setGeracao] = useState(1); // muda a cada vídeo gerado do zero: a prévia esquece as peças montadas
   const rolagem = useRef<HTMLDivElement>(null);
@@ -73,6 +74,8 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
         setSalvo((n) => n + 1);
         setProntasAgora((l) => (l.at(-1) === e.n ? l : [...l, e.n]));
       }
+      // Cena que já existia e voltou a ser mexida: é a que aparece. Começou uma cena nova: volta a fila da criação.
+      if (e.tipo === "cena" && aoVivo && e.ativa) setFoco(e.pronta ? e.n : undefined);
       if (e.tipo === "cena") setCenas((l) => l.map((c, i) => (i + 1 === e.n ? { pronta: e.pronta, ativa: e.ativa } : e.ativa ? { ...c, ativa: false } : c)));
       else if (e.tipo === "permissao") setPedidos((p) => [...p, e]);
       else if (e.tipo === "permissaoRespondida") setPedidos((p) => p.filter((x) => x.id !== e.id));
@@ -91,6 +94,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
             setProntasAgora([]);
             setPlano([]);
             setNoPalco(0);
+            setFoco(undefined);
             setMontando(false);
             setGeracao(Date.now());
           }
@@ -132,6 +136,10 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
     if (!t) return;
     noFim.current = true;
     if (await agir("gerar", { ajuste: cenaDoPedido ? `Na cena ${cenaDoPedido}: ${t}` : t })) {
+      setVista("ia");
+      if (cenaDoPedido) setFoco(cenaDoPedido);
+      setProntasAgora([]); // a fila da criação já passou: não volta a mostrar a última cena criada
+      setNoPalco(0);
       setTexto("");
       setCenaDoPedido(undefined);
     }
@@ -144,10 +152,16 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const incompleto = cenas.length > 0 && prontas < cenas.length;
 
   // O que a prévia mostra: a cena em criação, a que o dono escolheu ou o vídeo inteiro.
-  const criando = ocupado && trabalhando !== "render" && trabalhando !== "roteiro";
+  // A IA terminou mas os cursores ainda montam a última mudança: a prévia fica na cena até eles acabarem.
+  const criando = (ocupado && trabalhando !== "render" && trabalhando !== "roteiro") || (!ocupado && (montando || !!foco));
+  useEffect(() => {
+    if (ocupado || montando) return;
+    const t = setTimeout(() => setFoco(undefined), 4000); // a última gravação ainda pode chegar na prévia e abrir a montagem
+    return () => clearTimeout(t);
+  }, [ocupado, montando]);
   // Antes do primeiro arquivo a IA já trabalha na cena 1.
   const daIa = ativa ?? (trabalhando === "autor" && cenas.length > 0 && !prontas ? 1 : undefined);
-  const cena = typeof vista === "number" ? vista : vista === "ia" && criando ? prontasAgora[noPalco] ?? daIa : undefined;
+  const cena = typeof vista === "number" ? vista : vista === "ia" && criando ? foco ?? prontasAgora[noPalco] ?? daIa : undefined;
   // Passa para a próxima cena pronta quando a do palco terminou de ser montada e tocou um pouco.
   const temOutra = noPalco < prontasAgora.length - 1;
   useEffect(() => {
@@ -186,9 +200,11 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   };
 
   const contaDe = (a: Agente | "dono") => (a === "roteiro" || a === "autor" || a === "revisor" || a === "imagens" ? estado.contas.find((c) => c.id === (projeto.equipe[a] ?? projeto.equipe.autor)) : undefined);
-  const quemCria = trabalhando === "autor" || trabalhando === "revisor" || trabalhando === "imagens" ? contaDe(trabalhando) : undefined;
-  const papel = trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação";
-  const cursores = ocupado && quemCria && vista === "ia" && (
+  const quemAgora = trabalhando === "autor" || trabalhando === "revisor" || trabalhando === "imagens" ? { conta: contaDe(trabalhando), papel: trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação" } : undefined;
+  const ultimoQuem = useRef(quemAgora);
+  if (quemAgora?.conta) ultimoQuem.current = quemAgora;
+  const { conta: quemCria, papel } = (quemAgora ?? (montando || foco ? ultimoQuem.current : undefined)) ?? {};
+  const cursores = (ocupado || montando || !!foco) && quemCria && papel && vista === "ia" && (
     <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={papel} salvo={salvo} elementos={ponte.elementos} mandar={ponte.mandar} aoMontar={setMontando} />
   );
 
