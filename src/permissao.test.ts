@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { escritaParcial } from "./motores/claude.js";
-import { comandoLivre } from "./permissao.js";
+import { comandoLivre, leituraLivre } from "./permissao.js";
 
 const P = "C:\\dados\\oficina\\sonic";
 const PS = `"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe" -Command `;
@@ -65,4 +65,13 @@ test("imagens: só copia PNG gerado para public/imagens", () => {
   assert.equal(comandoLivre(pasta, ps("Copy-Item -LiteralPath 'C:\\Users\\x\\.codex\\generated_images\\a.png' -Destination 'src/a.png'"), pasta, geradas), false);
   assert.equal(comandoLivre(pasta, ps("Copy-Item -LiteralPath 'C:\\Users\\x\\.codex\\generated_images\\a.txt' -Destination 'public/imagens/a.png'"), pasta, geradas), false);
   assert.equal(comandoLivre(pasta, ps("Remove-Item -Recurse public"), pasta, geradas), false);
+});
+
+test("leitura livre só no vídeo e nas peças do Remotion, nunca em outro vídeo", () => {
+  const pastas = ["C:\\dados\\oficina\\video-a", "C:\\dados\\oficina\\node_modules"];
+  assert.equal(leituraLivre("C:\\dados\\oficina\\node_modules\\remotion\\dist", pastas), true);
+  assert.equal(leituraLivre("src\\cenas\\cena-1.tsx", pastas), true);
+  assert.equal(leituraLivre("C:\\dados\\oficina\\video-b\\src", pastas), false);
+  assert.equal(leituraLivre("C:\\dados\\oficina\\video-a\\..\\video-b", pastas), false);
+  assert.equal(leituraLivre("C:\\Users\\x\\.ssh", pastas), false);
 });

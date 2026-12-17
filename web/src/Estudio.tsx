@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronDown, ChevronUp, Code, FolderOpen, LoaderCircle, Radio, Square, Video, X } from "lucide-react";
 import { api, type Agente, type Estado, type Evento, type Projeto } from "./api";
-import { Agentes, type ProvedorIa } from "./Agentes";
+import { Agentes, NOME as NOME_IA, PRINCIPAL, type ProvedorIa } from "./Agentes";
 import { IconeIa } from "./IconeIa";
-import { emPalavras } from "./leitura";
+import { emPalavras, movimentos } from "./leitura";
 import { LinhaDoTempo } from "./LinhaDoTempo";
+import { Mesa, rotuloDa, tipoDa, type Feito } from "./Mesa";
 import { Microfone } from "./Microfone";
 import { Previa, usePrevia } from "./Previa";
 
@@ -42,6 +43,8 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const [texto, setTexto] = useState("");
   const [cenaDoPedido, setCenaDoPedido] = useState<number>();
   const [erro, setErro] = useState("");
+  const [feitos, setFeitos] = useState<Feito[]>([]);
+  const ultimoMov = useRef(0);
   const rolagem = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
 
@@ -73,7 +76,10 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           setOcupado(true);
           setFalha("");
           setRender(undefined);
-          if (e.agente === "voz") setCenas(projeto.roteiro.falas.map(() => ({ pronta: false, ativa: false })));
+          if (e.agente === "voz") {
+            setCenas(projeto.roteiro.falas.map(() => ({ pronta: false, ativa: false })));
+            setFeitos([]);
+          }
         }
       } else if (e.tipo === "aoVivo") {
         aoVivo = true;
@@ -164,6 +170,20 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
     <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação"} codigo={codigo?.texto} salvo={salvo} cores={projeto.marca.cores} elementos={ponte.elementos} />
   );
 
+  // O que entra na mesa de trabalho: cada elemento que a prévia viu nascer e cada movimento novo no que a IA escreve.
+  const provedorIa: ProvedorIa = quemCria && quemCria.provedor in PRINCIPAL ? (quemCria.provedor as ProvedorIa) : "claude";
+  const anotar = (novos: Omit<Feito, "cena" | "quem" | "tom" | "n">[]) => daIa && setFeitos((l) => [...l, ...novos.map((f, i) => ({ ...f, cena: daIa, quem: NOME_IA[provedorIa], tom: PRINCIPAL[provedorIa][1], n: Date.now() + i }))].slice(-300));
+  useEffect(() => {
+    // O fundo muda de tom enquanto anima: na mesa conta uma vez por cena.
+    const temFundo = feitos.some((f) => f.cena === daIa && f.tipo === "fundo");
+    if (criando && ponte.elementos) anotar(ponte.elementos.caixas.map((c) => ({ tipo: tipoDa(c), rotulo: rotuloDa(c), cor: c.cor })).filter((f, i, l) => f.tipo !== "fundo" || (!temFundo && l.findIndex((x) => x.tipo === "fundo") === i)));
+  }, [ponte.elementos]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const m = codigo ? movimentos(codigo.texto) : 0;
+    if (criando && m > ultimoMov.current) anotar([{ tipo: "movimento", rotulo: "a cena" }]);
+    ultimoMov.current = m;
+  }, [codigo]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const ultimaEtapa = itens.findLastIndex((i) => i.tipo === "etapa" && i.status === "trabalhando");
 
   return (
@@ -202,6 +222,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
               acoes={inteiro && <button className="link" aria-expanded={linha} onClick={() => setLinha(!linha)}>Linha do tempo {linha ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>} />
           </div>
         </div>
+        {criando && vista === "ia" && cenas.length > 0 && <Mesa feitos={feitos} cenas={cenas.length} ativa={daIa} />}
         {linha && inteiro && info && <LinhaDoTempo estado={estado} projeto={projeto} info={info} quadro={quadro} ir={ir} />}
       </section>
 

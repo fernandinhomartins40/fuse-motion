@@ -22,7 +22,7 @@ export function usePrevia() {
       else if (d.tipo === "tocando") setTocando(d.tocando);
       else if (d.tipo === "elementos" && Array.isArray(d.caixas)) {
         const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1.2, Math.max(-0.2, v)) : 0);
-        const caixas = d.caixas.slice(0, 6).map((c: Caixa) => ({ x: num(c.x), y: num(c.y), w: num(c.w), h: num(c.h), texto: typeof c.texto === "string" ? c.texto.slice(0, 80) : undefined, cor: typeof c.cor === "string" ? c.cor.slice(0, 40) : undefined }));
+        const caixas = d.caixas.slice(0, 6).map((c: Caixa) => ({ x: num(c.x), y: num(c.y), w: num(c.w), h: num(c.h), texto: typeof c.texto === "string" ? c.texto.slice(0, 80) : undefined, cor: typeof c.cor === "string" ? c.cor.slice(0, 40) : undefined, imagem: c.imagem === true || undefined }));
         setElementos({ n: Date.now(), caixas });
       }
     };

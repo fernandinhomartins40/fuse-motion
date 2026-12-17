@@ -4,28 +4,27 @@ import ciano from "./assets/cursores/ciano.png";
 import claude from "./assets/cursores/claude.png";
 import codex from "./assets/cursores/codex.png";
 import rosa from "./assets/cursores/rosa.png";
-import { corNoCodigo, movimentos, textoNoCodigo } from "./leitura";
+import { corNoCodigo, movimentos } from "./leitura";
 
 // Cursores por cima da prévia enquanto a IA cria. A prévia avisa onde cada elemento novo apareceu (molde/previa.tsx):
 // o cursor da IA vai até ele, clica e desenha a caixa de seleção. O rosa aparece quando entra cor nova; o ciano, movimento.
-const PRINCIPAL = { claude: [claude, "#E8734A"], codex: [codex, "#10A37F"], antigravity: [antigravity, "#3B82F6"] } as const;
-const NOME = { claude: "Claude", codex: "ChatGPT", antigravity: "Antigravity" } as const;
+export const PRINCIPAL = { claude: [claude, "#E8734A"], codex: [codex, "#10A37F"], antigravity: [antigravity, "#3B82F6"] } as const;
+export const NOME = { claude: "Claude", codex: "ChatGPT", antigravity: "Antigravity" } as const;
 export type ProvedorIa = keyof typeof PRINCIPAL;
-export type Caixa = { x: number; y: number; w: number; h: number; texto?: string; cor?: string };
+export type Caixa = { x: number; y: number; w: number; h: number; texto?: string; cor?: string; imagem?: boolean };
 
 interface Ponto { x: number; y: number; clique: number; visivel: boolean }
 const dentro = (v: number) => Math.min(92, Math.max(4, v));
-const nomeDa = (c: Caixa) => (c.texto ? `"${c.texto.length > 28 ? `${c.texto.slice(0, 28)}…` : c.texto}"` : c.w > 0.9 && c.h > 0.9 ? "Fundo" : "Forma");
+export const nomeDa = (c: Caixa) => (c.texto ? `"${c.texto.length > 28 ? `${c.texto.slice(0, 28)}…` : c.texto}"` : c.imagem ? "Imagem" : c.w > 0.9 && c.h > 0.9 ? "Fundo" : "Forma");
 
 export function Agentes({ provedor, papel, codigo, salvo, cores, elementos }: { provedor: ProvedorIa; papel: string; codigo?: string; salvo: number; cores: Record<string, string>; elementos?: { n: number; caixas: Caixa[] } }) {
   const [ia, setIa] = useState<Ponto>({ x: 46, y: 40, clique: 0, visivel: true });
   const [cor, setCor] = useState<Ponto>({ x: 70, y: 70, clique: 0, visivel: false });
   const [mov, setMov] = useState<Ponto>({ x: 30, y: 25, clique: 0, visivel: false });
   const [sel, setSel] = useState<Caixa & { rotulo: string; n: number }>();
-  const [digitando, setDigitando] = useState<{ texto: string; n: number }>();
   const [mancha, setMancha] = useState<{ cor: string; x: number; y: number; n: number }>();
   const fila = useRef<Caixa[]>([]);
-  const ultimo = useRef({ texto: "", cor: "", mov: 0 });
+  const ultimo = useRef({ cor: "", mov: 0 });
   const [passo, setPasso] = useState(0);
 
   // Elementos novos entram numa fila: o cursor trabalha um de cada vez, como uma pessoa.
@@ -52,12 +51,10 @@ export function Agentes({ provedor, papel, codigo, salvo, cores, elementos }: { 
     return () => (clearTimeout(t1), clearTimeout(t2));
   }, [passo]);
 
-  // O que ela está escrevendo agora: texto novo vira digitação; cor nova chama o cursor rosa; movimento, o ciano.
+  // O que ela está escrevendo agora: cor nova chama o cursor rosa; movimento, o ciano. Texto só aparece desenhado na prévia.
   useEffect(() => {
     if (!codigo) return;
     const u = ultimo.current;
-    const t = textoNoCodigo(codigo);
-    if (t && t !== u.texto) setDigitando({ texto: (u.texto = t), n: 0 });
     const c = corNoCodigo(codigo, cores);
     if (c && c !== u.cor) {
       u.cor = c;
@@ -89,11 +86,6 @@ export function Agentes({ provedor, papel, codigo, salvo, cores, elementos }: { 
   useEffect(() => {
     if (salvo) setIa((p) => ({ ...p, clique: p.clique + 1 }));
   }, [salvo]);
-  useEffect(() => {
-    if (!digitando) return;
-    const t = digitando.n < digitando.texto.length ? setTimeout(() => setDigitando((d) => d && { ...d, n: d.n + 1 }), 38) : setTimeout(() => setDigitando(undefined), 3500);
-    return () => clearTimeout(t);
-  }, [digitando]);
 
   const [img, tom] = PRINCIPAL[provedor];
   return (
@@ -103,11 +95,6 @@ export function Agentes({ provedor, papel, codigo, salvo, cores, elementos }: { 
         <div key={sel.n} className="selecao" style={{ left: `${sel.x * 100}%`, top: `${sel.y * 100}%`, width: `${sel.w * 100}%`, height: `${sel.h * 100}%` }}>
           <span>{sel.rotulo}</span>
           <i /><i /><i /><i />
-        </div>
-      )}
-      {digitando && (
-        <div className="digitando" style={{ left: `${Math.min(ia.x, 56)}%`, top: `${ia.y}%` }}>
-          {digitando.texto.slice(0, digitando.n)}<i />
         </div>
       )}
       <Seta c={mov} img={ciano} tom="#06B6D4" nome="movimento" />

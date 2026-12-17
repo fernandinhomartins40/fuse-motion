@@ -102,3 +102,10 @@ export function comandoLivre(pasta: string, comando: string, cwd = pasta, imagen
     });
   });
 }
+
+/** Caminho dentro de uma das pastas (o vídeo e as peças do Remotion); nunca a pasta de outro vídeo. */
+export const leituraLivre = (caminho: string, pastas: string[]) =>
+  pastas.some((p) => {
+    const r = relative(p, resolve(p, caminho));
+    return !r.startsWith("..") && !isAbsolute(r);
+  });

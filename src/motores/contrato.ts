@@ -20,6 +20,7 @@ export interface PedidoPermissao {
   resumo: string; // comando ou caminho, para ler antes de aprovar
   comando?: string; // comando inteiro (o resumo pode vir cortado), para liberar sozinho as leituras dentro do projeto
   pastaComando?: string;
+  leitura?: string; // caminho de uma ferramenta que só lê (Read, Glob, Grep), para liberar sozinho dentro do projeto
   podeSempre: boolean; // o motor sabe lembrar "sempre neste projeto"
 }
 

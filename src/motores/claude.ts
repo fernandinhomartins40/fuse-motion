@@ -97,7 +97,7 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
           }),
           canUseTool: async (ferramenta, entrada, { signal, suggestions }): Promise<PermissionResult> => {
             const r = await op.eventos.pedirPermissao(
-              { ferramenta, resumo: resumirEntrada(entrada), comando: typeof entrada.command === "string" ? entrada.command : undefined, podeSempre: (suggestions?.length ?? 0) > 0 },
+              { ferramenta, resumo: resumirEntrada(entrada), comando: typeof entrada.command === "string" ? entrada.command : undefined, leitura: /^(Read|Glob|Grep|LS)$/.test(ferramenta) ? String(entrada.file_path ?? entrada.path ?? "") || undefined : undefined, podeSempre: (suggestions?.length ?? 0) > 0 },
               signal,
             );
             if (op.sinal.aborted) return { behavior: "deny", message: "Sessão interrompida.", interrupt: true };

@@ -12,7 +12,7 @@ import { duracao, type Capitulo } from './src/tempos';
 interface Filme { video: React.FC; total: number; cenas: unknown[]; efeitos: number[] }
 const busca = new URLSearchParams(location.search);
 const avisar = (dado: object) => parent.postMessage({ fusemotion: true, ...dado }, '*');
-const aviso = (texto: string) => <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: '#a3a7ad', font: '500 15px Inter, sans-serif', textAlign: 'center', padding: 24, boxSizing: 'border-box' }}>{texto}</div>;
+const aviso = (texto: string) => <div data-aviso style={{ height: '100%', display: 'grid', placeItems: 'center', color: '#a3a7ad', font: '500 15px Inter, sans-serif', textAlign: 'center', padding: 24, boxSizing: 'border-box' }}>{texto}</div>;
 
 const Previa: React.FC<{ filme: Filme }> = ({ filme: { video, total, cenas, efeitos } }) => {
   const ref = React.useRef<PlayerRef>(null);
@@ -65,21 +65,22 @@ async function carregar(): Promise<Filme> {
  * Onde apareceu cada elemento novo: depois de cada arquivo que a IA salva, compara os textos e as cores visíveis com
  * os de antes e manda as caixas (de 0 a 1 na tela) para o estúdio mover o cursor da IA até lá.
  */
-type Caixa = { x: number; y: number; w: number; h: number; texto?: string; cor?: string };
+type Caixa = { x: number; y: number; w: number; h: number; texto?: string; cor?: string; imagem?: boolean };
 const vistos = new Set<string>();
 function procurarNovos() {
   const caixas: Caixa[] = [];
   const W = innerWidth, H = innerHeight;
   for (const el of document.querySelectorAll<HTMLElement>('#raiz *')) {
     const r = el.getBoundingClientRect();
-    if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H) continue;
+    if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H || el.closest('[data-aviso]')) continue; // aviso nosso não é elemento do vídeo
     const proprio = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent?.trim()).join(' ').trim();
     const estilo = getComputedStyle(el);
     const cor = estilo.backgroundColor !== 'rgba(0, 0, 0, 0)' ? estilo.backgroundColor : estilo.backgroundImage !== 'none' ? estilo.backgroundImage.slice(0, 60) : '';
-    const chave = proprio ? `t:${proprio}` : cor ? `c:${cor}:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : '';
+    const imagem = el instanceof HTMLImageElement || el instanceof HTMLVideoElement;
+    const chave = proprio ? `t:${proprio}` : imagem ? `i:${(el as HTMLImageElement).src}` : cor ? `c:${cor}:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : '';
     if (!chave || vistos.has(chave)) continue;
     vistos.add(chave);
-    caixas.push({ x: r.left / W, y: r.top / H, w: r.width / W, h: r.height / H, texto: proprio || undefined, cor: proprio ? undefined : estilo.backgroundColor });
+    caixas.push({ x: r.left / W, y: r.top / H, w: r.width / W, h: r.height / H, texto: proprio || undefined, cor: proprio || imagem ? undefined : estilo.backgroundColor, imagem: imagem || undefined });
   }
   if (caixas.length) avisar({ tipo: 'elementos', caixas: caixas.slice(-6) });
 }

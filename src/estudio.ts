@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
-import { atualizarProjeto, gravarJson, lerJson, lerProjeto, pastaProjeto, type Projeto } from "./config.js";
+import { atualizarProjeto, gravarJson, lerJson, lerProjeto, OFICINA, pastaProjeto, type Projeto } from "./config.js";
 import { equipeDe, listarContas, motorDe, type Conta } from "./contas.js";
 import { lerChave } from "./chaves.js";
 import { clipesQueFaltam, gerarClipe } from "./clipes.js";
 import { estiloPorId } from "./estilos.js";
 import type { RespostaPermissao } from "./motores/contrato.js";
-import { comandoLivre } from "./permissao.js";
+import { comandoLivre, leituraLivre } from "./permissao.js";
 import { renderizar } from "./render.js";
 import { resumirEntrada } from "./util.js";
 import { gerarNarracao } from "./voz.js";
@@ -257,6 +257,7 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
         new Promise((ok) => {
           const geradas = agente === "imagens" ? join(conta.pasta, "generated_images") : undefined;
           if (t.liberado || (pedido.comando && comandoLivre(pasta, pedido.comando, pedido.pastaComando, geradas))) return ok({ permitir: true });
+          if (pedido.leitura && leituraLivre(pedido.leitura, [pasta, join(OFICINA, "node_modules")])) return ok({ permitir: true });
           // Primeiro a IA tenta de outro jeito; o dono só é chamado se ela insistir no mesmo comando.
           if (pedido.comando && !recusados.has(pedido.comando)) {
             recusados.add(pedido.comando);
