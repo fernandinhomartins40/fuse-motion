@@ -21,14 +21,18 @@ export function inicios(p: Projeto): number[] {
 }
 
 /** Passo 3: as cenas do roteiro à esquerda; narração e equipe de IA à direita. */
-export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, gerar }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; recarregar: () => void; abrirContas: () => void; gerar: () => void }) {
+export function PassoRoteiro({ estado, projeto, mudar, salvar, recarregar, abrirContas, gerar }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; salvar: () => Promise<void>; recarregar: () => Promise<void>; abrirContas: () => void; gerar: () => void }) {
   const r = projeto.roteiro;
   const [ordenar, setOrdenar] = useState(false);
   const [arrastada, setArrastada] = useState<number>();
   const [alvo, setAlvo] = useState<number>();
   const [pedido, setPedido] = useState("");
   const [ideia, setIdeia] = useState("");
-  const [status, setStatus] = useState("");
+  // "…" no começo = a IA está escrevendo. Voltando a este passo com ela no meio, continua acompanhando.
+  const [status, setStatus] = useState(projeto.trabalhando ? "… a IA está escrevendo o roteiro" : "");
+  const [resposta, setResposta] = useState(""); // o que o roteirista diz ao dono
+  const [antes, setAntes] = useState<string[]>(); // falas de antes do pedido: as novas aparecem destacadas
+  const escrevendo = status.startsWith("…");
   const [tocando, setTocando] = useState(false);
   const [temAudio, setTemAudio] = useState(false);
   const [velocidade, setVelocidade] = useState(1);
@@ -57,12 +61,13 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
     fonte.onmessage = (m) => {
       const e = JSON.parse(m.data) as Evento;
       if (e.tipo === "fim") ultimo = e;
+      if (aoVivo && (e.tipo === "parcial" || e.tipo === "mensagem") && e.agente === "roteiro") setResposta(e.texto);
       // A conversa antiga é repetida primeiro: só vale o fim com o roteirista já parado.
       if (e.tipo === "aoVivo" && e.trabalhando) ultimo = undefined;
       if (ultimo && (e.tipo === "aoVivo" || (e.tipo === "fim" && aoVivo))) {
-        setStatus(ultimo.ok ? "Roteiro atualizado" : ultimo.erro ?? "O roteirista parou.");
+        const fim = ultimo;
         fonte.close();
-        recarregar();
+        void recarregar().then(() => setStatus(fim.ok ? "Roteiro pronto" : fim.erro ?? "O roteirista parou."));
       }
       if (e.tipo === "aoVivo") aoVivo = true;
     };
@@ -72,7 +77,9 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
   /** ideia = escrever o roteiro do zero a partir da ideia; sem ela, ajusta o roteiro atual. */
   const pedirAjuste = async (deIdeia = false) => {
     try {
-      await api(`/projetos/${projeto.id}`, "PUT", projeto);
+      await salvar();
+      setAntes(r.falas);
+      setResposta("");
       await api(`/projetos/${projeto.id}/roteiro`, "POST", deIdeia ? { pedido: ideia, ideia: true } : { pedido });
       if (deIdeia) setIdeia("");
       else setPedido("");
@@ -108,18 +115,26 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
           </div>
           <form className="cartao ideia" onSubmit={(e) => { e.preventDefault(); if (ideia.trim()) void pedirAjuste(true); }}>
             <label htmlFor="ideia"><Sparkles size={18} aria-hidden="true" /> Conte a ideia do vídeo e a IA escreve o roteiro</label>
-            <textarea id="ideia" rows={2} value={ideia} disabled={status.startsWith("…")} onChange={(e) => setIdeia(e.target.value)}
+            <textarea id="ideia" rows={2} value={ideia} disabled={escrevendo} onChange={(e) => setIdeia(e.target.value)}
               placeholder="Ex.: oficina mecânica em Palmital, quero atrair quem precisa de revisão antes de viajar. Tom confiante." />
             <div className="ideia-acoes">
-              <Microfone aoTexto={(t) => setIdeia((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={status.startsWith("…")} />
+              <Microfone aoTexto={(t) => setIdeia((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={escrevendo} />
               {!logadas.length ? <button type="button" className="contorno" onClick={abrirContas}>Entrar numa IA</button>
-                : <button className="lima pequeno" disabled={!ideia.trim() || status.startsWith("…")}>{status.startsWith("…") ? <><LoaderCircle size={16} className="girando" /> Escrevendo…</> : "Criar roteiro"}</button>}
+                : <button className="lima pequeno" disabled={!ideia.trim() || escrevendo}>{escrevendo ? <><LoaderCircle size={16} className="girando" /> Escrevendo…</> : r.falas.length ? "Criar outro roteiro" : "Criar roteiro"}</button>}
             </div>
+            {(status || resposta) && (
+              <div className={`roteirista${escrevendo ? " vivo" : ""}`} role="status">
+                <b>{escrevendo ? <LoaderCircle size={15} className="girando" /> : <Sparkles size={15} />} {status.replace(/^… /, "") || "Roteirista"}</b>
+                {resposta && <p>{resposta.replace(/\*\*|`/g, "")}</p>}
+              </div>
+            )}
           </form>
           <Gravados projeto={projeto} recarregar={recarregar} />
-          <ol className="cartao cenas-lista" style={{ listStyle: "none", margin: "20px 0 0" }} aria-label="Cenas">
+          {!r.falas.length && !escrevendo && <p className="cartao sem-roteiro">Este vídeo ainda não tem roteiro. Conte a ideia ali em cima que a IA escreve, ou clique em Adicionar cena para escrever você.</p>}
+          {escrevendo && <div className="cartao sem-roteiro vivo" aria-hidden="true">{[82, 64, 91, 55].map((w, i) => <i key={i} style={{ width: `${w}%`, animationDelay: `${i * 0.15}s` }} />)}</div>}
+          {r.falas.length > 0 && !escrevendo && <ol className="cartao cenas-lista" style={{ listStyle: "none", margin: "20px 0 0" }} aria-label="Cenas">
             {r.falas.map((f, i) => (
-              <li key={i} className={`cena${alvo === i && arrastada !== undefined ? " alvo" : ""}`}
+              <li key={i} style={{ animationDelay: `${i * 0.12}s` }} className={`cena${antes && !escrevendo && !antes.includes(f) ? " nova" : ""}${alvo === i && arrastada !== undefined ? " alvo" : ""}`}
                 draggable onDragStart={() => setArrastada(i)} onDragOver={(e) => { e.preventDefault(); setAlvo(i); }}
                 onDragEnd={() => { setArrastada(undefined); setAlvo(undefined); }}
                 onDrop={(e) => { e.preventDefault(); if (arrastada !== undefined) mover(arrastada, i); setArrastada(undefined); setAlvo(undefined); }}>
@@ -145,7 +160,7 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
                 </span>
               </li>
             ))}
-          </ol>
+          </ol>}
         </section>
 
         <aside className="cartao lado">
@@ -230,11 +245,10 @@ export function PassoRoteiro({ estado, projeto, mudar, recarregar, abrirContas, 
         <form onSubmit={(e) => { e.preventDefault(); if (pedido.trim()) void pedirAjuste(); }}>
           <Sparkles size={24} aria-hidden="true" />
           <label className="oculto" htmlFor="pedido-roteiro">Pedir ajuste no roteiro</label>
-          <input id="pedido-roteiro" value={pedido} disabled={status.startsWith("…")} onChange={(e) => setPedido(e.target.value)} placeholder="Peça um ajuste no roteiro" />
-          <Microfone aoTexto={(t) => setPedido((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={status.startsWith("…")} />
-          {status && <span className="status" role="status">{status.replace(/^… /, "")}</span>}
+          <input id="pedido-roteiro" value={pedido} disabled={escrevendo || !r.falas.length} onChange={(e) => setPedido(e.target.value)} placeholder="Peça um ajuste no roteiro" />
+          <Microfone aoTexto={(t) => setPedido((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={escrevendo} />
         </form>
-        <button className="lima" disabled={semChave || !projeto.equipe.autor || estado.oficina !== "pronta" || status.startsWith("…")} onClick={gerar}>Gerar vídeo <ArrowRight size={22} /></button>
+        <button className="lima" disabled={semChave || !projeto.equipe.autor || estado.oficina !== "pronta" || escrevendo || !r.falas.some((x) => x.trim())} onClick={gerar}>Gerar vídeo <ArrowRight size={22} /></button>
       </div>
     </>
   );

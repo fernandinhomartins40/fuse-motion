@@ -4,7 +4,7 @@ import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { C, MONO, PESADA, SIGLA, mola } from '../tema';
+import { C, IMAGENS, MONO, PESADA, SIGLA, mola } from '../tema';
 import { svgIcone } from '../ui';
 
 const lim = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
@@ -48,7 +48,8 @@ export const Ambiente: React.FC = () => {
   return null;
 };
 
-const TELAS = ['telas/tela-1.png', 'telas/tela-2.png', 'telas/tela-3.png', 'telas/tela-4.png'];
+// As imagens do dono, repetidas até dar quatro; sem nenhuma, as telas de exemplo.
+const TELAS = [0, 1, 2, 3].map((i) => (IMAGENS.length ? IMAGENS[i % IMAGENS.length] : `exemplo/tela-${i + 1}.png`));
 export const TROCAS = [0, 70, 115, 160]; // quadro em que cada tela entra
 export const NOMES = ['Início', 'Pedidos', 'Agenda', 'Perfil'];
 
@@ -88,6 +89,15 @@ const ICONES3D: { nome: string; pos: [number, number, number] }[] = [
   { nome: 'conversa', pos: [1.95, -3.15, 1.6] },
 ];
 
+/** Encaixa a imagem na tela sem esticar: corta o que sobra, como object-fit cover. */
+function cobrir(t: THREE.Texture, alvo: number) {
+  const img = t.image as { width: number; height: number };
+  const a = img.width / img.height;
+  if (a > alvo) t.repeat.set(alvo / a, 1);
+  else t.repeat.set(1, a / alvo);
+  t.offset.set((1 - t.repeat.x) / 2, 1 - t.repeat.y);
+}
+
 /** Carrega as telas e as faces dos ícones antes de montar a cena (o quadro só sai com tudo carregado). */
 function useTexturas(): Record<string, THREE.Texture> | null {
   const [tex, setTex] = useState<Record<string, THREE.Texture> | null>(null);
@@ -99,7 +109,7 @@ function useTexturas(): Record<string, THREE.Texture> | null {
       ...ICONES3D.map((i) => [i.nome, `data:image/svg+xml;utf8,${encodeURIComponent(svgIcone(i.nome))}`] as [string, string]),
     ];
     Promise.all(
-      arquivos.map(([n, url]) => new Promise<[string, THREE.Texture]>((ok, falha) => loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; ok([n, t]); }, undefined, falha))),
+      arquivos.map(([n, url]) => new Promise<[string, THREE.Texture]>((ok, falha) => loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (TELAS.includes(n)) cobrir(t, 2.52 / 4.48); ok([n, t]); }, undefined, falha))),
     ).then((pares) => { setTex(Object.fromEntries(pares)); continueRender(h); }, (e) => cancelRender(e));
   }, [h]);
   return tex;

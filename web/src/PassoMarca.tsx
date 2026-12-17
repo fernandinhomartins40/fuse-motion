@@ -130,7 +130,7 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo, recarr
           <input ref={entrada} type="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml" className="oculto" tabIndex={-1} onChange={(e) => { void enviar(e.target.files); e.target.value = ""; }} />
           <input ref={trocaEntrada} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="oculto" tabIndex={-1} onChange={(e) => { void enviar(e.target.files, trocando); e.target.value = ""; }} />
 
-          <h2 className="secao"><Folder size={24} aria-hidden="true" /> Arquivos <small>{arquivos.length} arquivo{arquivos.length === 1 ? "" : "s"}</small></h2>
+          <h2 className="secao"><Folder size={24} aria-hidden="true" /> Arquivos <small>{arquivos.length ? `${arquivos.length} ${arquivos.length === 1 ? "arquivo, que a IA vai" : "arquivos, que a IA vai"} usar no vídeo` : "nenhum ainda: sem logo e imagens, a IA desenha tudo"}</small></h2>
           <div className="arquivos">
             {arquivos.map((a) => (
               <figure key={`${a.pasta}/${a.n}`} className={`arquivo${a.pasta === "marca" ? " logo" : ""}`}>

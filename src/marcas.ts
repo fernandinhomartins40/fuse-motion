@@ -2,7 +2,7 @@
 // Cada marca é uma pasta em <DADOS>/marcas/<id>, com marca.json e as pastas marca/ (logo) e telas/ (imagens).
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { DADOS, gravarJson, idDoNome, lerJson, MOLDE, pastaProjeto, salvarProjeto, type Marca, type Projeto } from "./config.js";
+import { DADOS, deExemplo, gravarJson, idDoNome, lerJson, pastaProjeto, salvarProjeto, type Marca, type Projeto } from "./config.js";
 import { fontesNoProjeto } from "./fontes.js";
 
 const PASTA = join(DADOS, "marcas");
@@ -29,18 +29,12 @@ export function listarMarcas(projetos: Projeto[]): MarcaSalva[] {
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-/** As telas de exemplo do molde não são da marca: ficam fora da biblioteca. */
-const doMolde = (pasta: string, arquivo: string) => {
-  const exemplo = join(MOLDE, "public", pasta, arquivo.split(/[\\/]/).at(-1)!);
-  return existsSync(exemplo) && statSync(exemplo).size === statSync(arquivo).size;
-};
-
 /** Copia as pastas de arquivos de uma origem para um destino, trocando o que havia. */
 function copiarArquivos(de: string, para: string) {
   for (const pasta of PASTAS_DE_ARQUIVOS) {
     rmSync(join(para, pasta), { recursive: true, force: true });
     mkdirSync(join(para, pasta), { recursive: true });
-    if (existsSync(join(de, pasta))) cpSync(join(de, pasta), join(para, pasta), { recursive: true, filter: (a) => statSync(a).isDirectory() || !doMolde(pasta, a) });
+    if (existsSync(join(de, pasta))) cpSync(join(de, pasta), join(para, pasta), { recursive: true, filter: (a) => statSync(a).isDirectory() || !deExemplo(a) });
   }
 }
 

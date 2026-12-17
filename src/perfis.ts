@@ -38,6 +38,7 @@ export function ambienteDoPerfil(perfil: ComPasta, chaveApi?: string): Record<st
   ]);
   env.CLAUDE_CONFIG_DIR = perfil.pasta;
   env.CLAUDE_AGENT_SDK_CLIENT_APP = "fuse-motion/1.0";
+  env.ENABLE_CLAUDEAI_MCP_SERVERS = "false"; // os conectores pessoais do dono (Drive, hospedagem) não entram no vídeo
   if (chaveApi) env.ANTHROPIC_API_KEY = chaveApi;
   return env;
 }

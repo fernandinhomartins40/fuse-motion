@@ -84,6 +84,7 @@ export function criarMotorClaude(consultar: typeof queryDoSdk = queryDoSdk): Mot
           settingSources: [], // o vídeo não pode mudar por regras, hooks e plugins do Claude Code do PC
           systemPrompt: { type: "preset", preset: "claude_code", append: IDIOMA }, // o dono só lê português
           settings: { language: "Português do Brasil" },
+          tools: ["Read", "Write", "Edit", "Glob", "Grep", "PowerShell", "Bash"], // só o que um vídeo usa: menos limite gasto por pedido
           pathToClaudeCodeExecutable: acharClaude(),
           settingsDelivery: "initialize", // o Claude embutido (2.1.348) lê as opções pela conexão, não pela linha de comando
           // MCP do codefuse: as ferramentas dele rodam sem pedido no painel (o turno de mídia pede o que precisar).

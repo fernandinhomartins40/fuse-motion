@@ -195,7 +195,7 @@ test("pacote premium: só quem tem licença compra; libera só os estilos do pac
     assert.deepEqual(lerPasse(renovado.passe, publica).pacotes, ["luxo"]);
     const premium = await post("/api/estilos-premium", { passe });
     assert.deepEqual(premium.pacotes, ["luxo"]);
-    assert.ok(premium.estilos.length > 0 && premium.estilos.every((e) => e.pacote === "luxo" && e.direcao.length > 50));
+    assert.ok(premium.estilos.length > 0 && premium.estilos.every((e) => e.pacote === "luxo" && e.direcao.length > 50 && e.codigo.includes("export default")));
     assert.equal((await post("/api/comprar-pacote", { ...dados, passe })).status, 409);
   } finally {
     srv.close();

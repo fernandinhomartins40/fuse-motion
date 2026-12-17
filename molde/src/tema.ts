@@ -14,6 +14,9 @@ export const C = {
   branco: '#FFFFFF',
 };
 export const MARCA = marca;
+/** Arquivos do dono, para staticFile(): a logo ("" = não enviou) e as imagens (telas, fotos, produtos). */
+export const LOGO: string = marca.logo;
+export const IMAGENS: string[] = marca.telas;
 /** Nome em maiúsculas para os títulos e uma sigla curta (até 3 letras) para selos e o fundo. */
 export const NOME = (marca.nome || 'Seu app').toUpperCase();
 export const SIGLA = (() => {

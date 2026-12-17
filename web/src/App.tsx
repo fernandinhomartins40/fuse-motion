@@ -31,6 +31,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
   const [marcaNova, setMarcaNova] = useState(""); // marca de cliente do vídeo novo
   const [contas, setContas] = useState<boolean>(); // sem valor = ainda não mexeu: abre sozinha se não houver IA conectada
   const salvando = useRef<number>();
+  const pendente = useRef<Partial<Projeto>>({}); // mudanças ainda não gravadas, juntas
 
   const carregarEstado = useCallback(() => api<Estado>("/estado").then(setEstado).catch((e) => setErro(e.message)), []);
   const verContas = contas ?? (!!estado && !estado.contas.some((c) => c.logado));
@@ -61,18 +62,22 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
     if (!projeto) return;
     const novo = { ...projeto, ...parcial };
     setProjeto(novo);
+    pendente.current = { ...pendente.current, ...parcial };
     clearTimeout(salvando.current);
-    salvando.current = window.setTimeout(() => api(`/projetos/${novo.id}`, "PUT", parcial).then(() => setErro("")).catch((e) => setErro(e.message)), 500);
+    salvando.current = window.setTimeout(() => salvarAgora(novo.id).then(() => setErro("")).catch((e) => setErro(e.message)), 500);
   };
-  const salvarAgora = async () => {
-    if (!projeto) return;
+  /** Grava só o que mudou: mandar o projeto inteiro apagava o roteiro que a IA tinha acabado de escrever. */
+  const salvarAgora = async (id = projeto?.id) => {
     clearTimeout(salvando.current);
-    await api(`/projetos/${projeto.id}`, "PUT", projeto);
+    const mudou = pendente.current;
+    if (!id || !Object.keys(mudou).length) return;
+    pendente.current = {};
+    await api(`/projetos/${id}`, "PUT", mudou);
   };
   const ir = async (p: number) => {
     try {
       await salvarAgora();
-      setPasso(p);
+      if (projeto) await abrir(projeto.id, p); // a IA pode ter mudado o roteiro ou as cenas enquanto isso
     } catch (e) {
       setErro((e as Error).message);
     }
@@ -172,7 +177,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
       ) : passo === 1 ? (
         <PassoMarca estado={estado} projeto={projeto} mudar={mudar} setProjeto={setProjeto} proximo={() => ir(2)} recarregar={carregarEstado} />
       ) : passo === 2 ? (
-        <PassoRoteiro estado={estado} projeto={projeto} mudar={mudar} recarregar={() => abrir(projeto.id)} abrirContas={() => setContas(true)}
+        <PassoRoteiro estado={estado} projeto={projeto} mudar={mudar} salvar={salvarAgora} recarregar={() => abrir(projeto.id)} abrirContas={() => setContas(true)}
           gerar={async () => {
             try {
               await salvarAgora();

@@ -93,26 +93,43 @@ function soltarTudo() {
   jogador?.p?.play();
 }
 
+const textoDe = (el: Element) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent?.trim()).join(' ').trim();
+/** Título animado letra por letra: a peça é a palavra inteira (o elemento que junta as letras), não cada letra. */
+function palavraDe(el: HTMLElement): { el: HTMLElement; texto: string } {
+  const texto = textoDe(el);
+  if (!texto || texto.length > 2) return { el, texto };
+  for (let pai = el.parentElement, i = 0; pai && pai.id !== 'raiz' && i < 4; pai = pai.parentElement, i++) {
+    const inteiro = (pai.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (inteiro.length > 60) break;
+    if (inteiro.length > 2) return { el: pai, texto: inteiro };
+  }
+  return { el, texto };
+}
+
 function procurarNovos() {
   const caixas: Caixa[] = [];
   const W = innerWidth, H = innerHeight;
   const vezes = new Map<string, number>(); // a mesma palavra três vezes (cheia e contornos) são três peças
-  for (const el of document.querySelectorAll<HTMLElement>('#raiz *')) {
+  const juntos = new Set<HTMLElement>(); // palavras já contadas: as letras dentro delas não são outras peças
+  for (const achado of document.querySelectorAll<HTMLElement>('#raiz *')) {
+    if ([...juntos].some((j) => j.contains(achado))) continue;
+    const { el, texto: proprio } = palavraDe(achado);
+    if (el !== achado) juntos.add(el);
     const r = el.getBoundingClientRect();
     // aviso nosso não é elemento do vídeo; peça em montagem (texto pela metade) também não
     if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H || el.closest('[data-aviso]') || el.hasAttribute('data-fm')) continue;
-    const proprio = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent?.trim()).join(' ').trim();
     const estilo = getComputedStyle(el);
     const cor = estilo.backgroundColor !== 'rgba(0, 0, 0, 0)' ? estilo.backgroundColor : estilo.backgroundImage !== 'none' ? estilo.backgroundImage.slice(0, 60) : '';
-    const imagem = el instanceof HTMLImageElement || el instanceof HTMLVideoElement;
-    const base = proprio ? `t:${proprio}` : imagem ? `i:${(el as HTMLImageElement).src}` : cor ? `c:${cor}:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : '';
+    const imagem = el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement;
+    const desenho = el.tagName === 'svg' && !el.textContent?.trim(); // desenho inteiro é uma peça; com texto dentro, as peças são os textos
+    const base = proprio ? `t:${proprio}` : imagem ? `i:${(el as HTMLImageElement).src ?? 'canvas'}` : desenho ? `s:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : cor ? `c:${cor}:${Math.round(r.width / 40)}x${Math.round(r.height / 40)}` : '';
     if (!base) continue;
     const k = (vezes.get(base) ?? 0) + 1;
     vezes.set(base, k);
     const chave = `${base}#${k}`;
     if (vistos.has(chave)) continue;
     vistos.add(chave);
-    if (montar && caixas.length < 10) {
+    if (montar) {
       el.setAttribute('data-fm', 'oculto');
       pecas.set(chave, el);
     }
@@ -120,7 +137,11 @@ function procurarNovos() {
   }
   if (!caixas.length) return;
   lembrar();
-  avisar({ tipo: 'elementos', caixas: caixas.slice(0, 10) });
+  // O cursor monta as oito peças que mais contam a história (textos, imagens, áreas grandes), na ordem da cena. As
+  // miudezas (pontos, brilhos) ficam escondidas e entram juntas quando a cena toca.
+  const peso = (c: Caixa) => (c.texto ? 3 : c.imagem ? 2.5 : 0) + Math.min(1, c.w * c.h) * 2 - (c.w * c.h < 0.004 ? 5 : 0);
+  const escolhidas = new Set([...caixas].sort((a, b) => peso(b) - peso(a)).slice(0, 8));
+  avisar({ tipo: 'elementos', caixas: caixas.filter((c) => escolhidas.has(c)) });
   if (montar) {
     clearTimeout(soltar);
     soltar = setTimeout(soltarTudo, 30_000);

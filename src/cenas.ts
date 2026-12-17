@@ -1,7 +1,7 @@
 // Um arquivo por cena (src/cenas/cena-N.tsx): a tela mostra cada uma enquanto a IA cria.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { MOLDE, pastaProjeto } from "./config.js";
+import { deExemplo, MOLDE, pastaProjeto } from "./config.js";
 
 const GUARDAR = new Set(["marca.json", "narracao.json"]); // do projeto, não do molde
 const VERSOES = 3;
@@ -62,6 +62,10 @@ export function prepararCenas(id: string, falas: string[]): void {
     cpSync(join(MOLDE, "src"), src, { recursive: true, filter: (de) => !GUARDAR.has(de.split(/[\\/]/).at(-1)!) });
   });
   for (const n of ["previa.tsx", "previa.html", "tsconfig.json"]) cpSync(join(MOLDE, n), join(pasta, n));
+  // Arquivos novos do molde (sons, fontes, exemplo), sem tocar nos do dono; e as telas de exemplo dos vídeos antigos saem.
+  cpSync(join(MOLDE, "public"), join(pasta, "public"), { recursive: true, force: false });
+  const telas = join(pasta, "public", "telas");
+  if (existsSync(telas)) for (const n of readdirSync(telas)) if (deExemplo(join(telas, n))) rmSync(join(telas, n), { force: true });
 
   const cenas = join(src, "cenas");
   mkdirSync(cenas, { recursive: true });

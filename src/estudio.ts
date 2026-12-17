@@ -1,16 +1,17 @@
 // Estúdio: voz -> autor (monta as cenas, arquivo por arquivo) -> revisor. Cada passo vira um evento para a tela,
 // que mostra a prévia recarregando a cada arquivo salvo. A conta é sempre a escolhida pelo dono.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
-import { atualizarProjeto, gravarJson, lerJson, lerProjeto, OFICINA, pastaProjeto, type Projeto } from "./config.js";
+import { arquivosDoDono, atualizarProjeto, gravarJson, lerJson, lerProjeto, OFICINA, pastaProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { equipeDe, listarContas, motorDe, type Conta } from "./contas.js";
 import { lerChave } from "./chaves.js";
 import { clipesQueFaltam, gerarClipe } from "./clipes.js";
 import { estiloPorId } from "./estilos.js";
 import type { RespostaPermissao } from "./motores/contrato.js";
 import { comandoLivre, leituraLivre } from "./permissao.js";
+import { fotografar, prepararEstilo, type Fotografada } from "./referencia.js";
 import { renderizar } from "./render.js";
 import { resumirEntrada } from "./util.js";
 import { gerarNarracao } from "./voz.js";
@@ -21,6 +22,7 @@ export type Evento =
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }
   | { tipo: "mensagem"; agente: Agente | "dono"; texto: string; naFila?: boolean }
   | { tipo: "cena"; n: number; ativa: boolean; pronta: boolean } // a IA está nesta cena; pronta = já tem versão salva
+  | { tipo: "plano"; cenas: string[] } // o que o dono vai ver em cada cena, antes de existir
   | { tipo: "codigo"; arquivo: string; texto: string } // o fim do arquivo que a IA está escrevendo
   | { tipo: "parcial"; agente: Agente; texto: string }
   | { tipo: "permissao"; id: string; agente: Agente; ferramenta: string; resumo: string }
@@ -120,30 +122,65 @@ const FALA_COM_O_DONO =
 const REGRAS_DE_TRABALHO =
   "- Grave arquivos só com a ferramenta de edição. No terminal, use só comandos simples de leitura dentro desta pasta (Get-Content, Get-ChildItem, rg), sem variáveis, blocos { } nem redirecionamento: outros comandos são recusados. Se um for recusado, siga por outro caminho sem perguntar ao dono.";
 
-function promptAutor(p: Projeto, comImagens: boolean, comClipes: boolean): string {
-  const estilo = estiloPorId(p.estilo);
-  const gravados = existsSync(join(pastaProjeto(p.id), "videos.json")) ? lerJson<{ arquivo: string; segundos: number; fala?: unknown[]; quadros?: string[] }[]>(join(pastaProjeto(p.id), "videos.json")) : [];
+/** Quadros que cada cena precisa durar para a fala caber (a mesma conta de molde/src/tempos.ts). */
+const quadrosDaFala = (seg: number | undefined) => Math.ceil((seg ?? 0) * 30) + 16;
+
+function promptAutor(p: Projeto, material: { codigo: boolean; quadros: string[] }, comImagens: boolean, comClipes: boolean): string {
+  const estilo = estiloPorId(p.estilo), pasta = pastaProjeto(p.id);
+  const gravados = existsSync(join(pasta, "videos.json")) ? lerJson<{ arquivo: string; segundos: number; fala?: unknown[]; quadros?: string[] }[]>(join(pasta, "videos.json")) : [];
+  const logo = arquivosDoDono(p.id, "marca"), telas = arquivosDoDono(p.id, "telas");
+  const segundos = segundosDasFalas(p.id), n = p.roteiro.falas.length;
   return [
-    `Você é o diretor de motion deste vídeo vertical (1080x1920, 30 fps) feito em Remotion. A pasta atual é o projeto do vídeo.`,
-    `Cliente: ${p.marca.nome}. Site: ${p.marca.site || "(sem site)"}.`,
-    `Cores da marca já estão em src/marca.json e chegam pelo objeto C de src/tema.ts: principal ${p.marca.cores.principal}, clara ${p.marca.cores.clara}, escura ${p.marca.cores.escura}, fundo ${p.marca.cores.fundo}.`,
-    `Estilo escolhido: ${estilo.nome}. ${estilo.direcao}`,
-    `Siga este estilo em todas as cenas: ele manda no visual, no movimento e nas transições, e vence o desenho dos exemplos. As cores do cliente vencem as do estilo: a principal aparece em toda cena e as cores próprias do estilo ficam de apoio.`,
-    `Roteiro (uma fala por capítulo, na ordem; as durações faladas estão em src/narracao.json):`,
-    ...p.roteiro.falas.map((f, i) => `  ${i + 1}. ${f}`),
-    p.roteiro.pedido ? `Pedido do dono: ${p.roteiro.pedido}` : "",
-    p.marca.regras ? `Regras da marca: ${p.marca.regras}` : "",
+    `Você é um motion designer sênior, de estúdio premiado. Crie este vídeo vertical (1080x1920, 30 quadros por segundo) em Remotion. A pasta atual é o projeto do vídeo. O resultado precisa parecer feito por um estúdio: o dono vai vender com ele.`,
     ``,
-    `Cada cena é um arquivo: src/cenas/cena-1.tsx até src/cenas/cena-${p.roteiro.falas.length}.tsx, uma por fala, hoje em rascunho. Crie cada uma assim:`,
-    `- Troque o arquivo inteiro. Ele exporta a cena (export default), nome (curto, ex.: "Abertura"), minimo (quadros que o desenho precisa; a cena já estica para caber a fala) e, se quiser, efeitos: [[quadro, 'sfx-pop.wav', 0.4]] (também há sfx-ding.wav). O tipo está em src/tempos.ts. Não deixe nada importado de ../rascunho.`,
-    `- O dono não vê código: ele assiste à prévia da cena, que atualiza na hora a cada gravação, e quer ver a cena nascer peça por peça. Trabalhe na ordem, uma cena de cada vez, e construa cada cena assim, sem pular etapa:`,
-    `  1. Primeiro grave o arquivo da cena só com o fundo (cor, degradê ou textura) e os exports nome e minimo. Nada mais nessa gravação. Faça isso logo, sem planejar o vídeo inteiro antes.`,
-    `  2. Depois acrescente UM elemento por gravação, com a ferramenta de edição: o título; na gravação seguinte, o estilo do título (fonte, cor, tamanho, sombra); depois o próximo elemento (imagem, ícone, forma, legenda), e assim por diante, sempre um por vez.`,
-    `  3. Só com todos os elementos no lugar, em gravações separadas, ponha os movimentos de cada elemento e as transições.`,
-    `  Nunca escreva a cena inteira de uma vez. Cada gravação precisa deixar a cena funcionando, sem erro, porque ela aparece na hora para o dono.`,
+    `# O cliente`,
+    `- Marca: ${p.marca.nome}. Site: ${p.marca.site || "(não tem; não invente)"}.`,
+    p.roteiro.pedido ? `- O que o dono pediu para este vídeo: ${p.roteiro.pedido}` : "",
+    p.marca.regras ? `- Regras da marca: ${p.marca.regras}` : "",
+    `- Cores (objeto C de src/tema.ts): principal ${p.marca.cores.principal}, clara ${p.marca.cores.clara}, escura ${p.marca.cores.escura}, fundo ${p.marca.cores.fundo}. Fontes: títulos em ${p.marca.fontes.titulos}, textos em ${p.marca.fontes.textos}. Nunca fonte com serifa.`,
+    logo.length
+      ? `- Logo enviada pelo dono: ${logo.map((x) => `public/marca/${x}`).join(", ")}. Use o arquivo, nunca redesenhe: <Marca /> de src/motion.tsx já mostra a logo. Ela aparece grande no fecho.`
+      : `- O dono não enviou logo: <Marca /> de src/motion.tsx mostra a sigla. Não invente um símbolo.`,
+    telas.length
+      ? `- Imagens enviadas pelo dono: ${telas.map((x) => `public/telas/${x}`).join(", ")}. ABRA cada uma antes de planejar, entenda o que é (tela de app, produto, pessoa, lugar) e USE TODAS com destaque, na cena em que combinam com a fala, com <Img src={staticFile('telas/ARQUIVO')} />, sem esticar nem cortar o que importa. Tela de app vai dentro de um celular (src/exemplos/Celular.tsx já usa as telas do dono); foto e produto entram com moldura, recorte, profundidade e movimento de câmera.`
+      : `- O dono não enviou imagens. Se precisar mostrar o produto, desenhe uma interface ou um objeto crível, com o conteúdo que este cliente teria.`,
+    ``,
+    `# O estilo: ${estilo.nome}`,
+    estilo.direcao,
+    material.codigo
+      ? `- src/estilo/referencia.tsx é a animação original deste estilo, um vídeo completo de 6 segundos feito por um diretor de motion, já nas cores e fontes do cliente. É o seu nível mínimo de qualidade e a sua fonte de técnica. Leia inteira e TRAGA para as cenas as técnicas, os materiais, as luzes, as curvas, os tempos e as transições dela: copie os trechos e adapte o conteúdo. Não importe de src/estilo, não repita os textos dela e troque as cores escritas nela que não forem da marca por tons da marca (mistura() de src/motion.tsx) ou neutros.`
+      : "",
+    material.quadros.length ? `- estilo/${material.quadros[0]} a estilo/${material.quadros.at(-1)} são fotos do vídeo deste estilo, em ordem (as cores verdes ali são de outra marca). ABRA todas: quem conhece o estilo tem de reconhecer o seu vídeo ao lado delas.` : "",
+    `- O estilo manda no visual, no movimento e nas transições. A marca manda nas cores, nas fontes e no conteúdo. A cor principal aparece em toda cena.`,
+    ``,
+    `# O roteiro: uma fala por cena`,
+    ...p.roteiro.falas.map((x, i) => `  ${i + 1}. "${x}" (a fala ocupa ${quadrosDaFala(segundos[i])} quadros)`),
+    ``,
+    `# Como trabalhar`,
+    `1. Leia e olhe tudo de uma vez, em paralelo: ${[material.codigo ? "src/estilo/referencia.tsx" : "", "src/motion.tsx (biblioteca de movimento: mola, v, Tela, Meio, Svg, De, cabe, tintaSobre, mistura, Marca, Nome, Site, Grao)", "src/tempos.ts", material.quadros.length ? "as fotos do estilo" : "", logo.length + telas.length ? "as imagens do dono" : ""].filter(Boolean).join(", ")}. src/ui.tsx e src/exemplos têm mais peças, se precisar.`,
+    `2. O plano: para cada fala, UMA ideia visual que mostra o que ela diz (uma ação, uma transformação, um objeto, uma metáfora), não só o texto escrito na tela.`,
+    `3. O app pede uma cena de cada vez, de src/cenas/cena-1.tsx a src/cenas/cena-${n}.tsx. Grave cada uma COMPLETA e animada numa gravação só, trocando o rascunho inteiro: o app mostra ao dono a cena sendo montada assim que você grava. Peças usadas em mais de uma cena ficam em src/pecas.tsx.`,
+    `4. No fim o app fotografa as cenas e devolve as fotos para você conferir.`,
+    ``,
+    `# O nível de qualidade de cada cena`,
+    `- Camadas: fundo vivo (luz, forma ou textura em movimento), um elemento principal grande, o texto e detalhes de apoio. Profundidade com escala, sombra, sobreposição e desfoque. Nada de texto sozinho no meio de um degradê.`,
+    `- Composição: o principal ocupa de 60 a 95% da largura. Nada essencial nos 150 px de cima nem nos 240 px de baixo (os botões do Reels e do TikTok cobrem). Margem de 70 px dos lados.`,
+    `- Movimento: cada peça entra com mola ou curva, escalonada (3 a 6 quadros entre elas), continua viva depois (deriva, respiração, giro leve, câmera) e sai ou se transforma. Acontece algo novo a cada 12 a 20 quadros; nenhum trecho fica parado. Só aparecer e sumir (opacidade) não vale como animação, e duas cenas seguidas não entram do mesmo jeito.`,
+    `- Ritmo: a ação principal bate na palavra forte da fala. O primeiro segundo da cena 1 já prende, com movimento grande e contraste; nunca comece com a tela vazia.`,
+    `- Texto: de 1 a 6 palavras por vez, nunca a fala inteira. Título de 130 px para cima (use cabe()), apoio de 44 px para cima, palavra-chave em destaque por cor ou tamanho. Texto sobre cor chapada usa tintaSobre(cor). Nada cortado, nada em cima de texto.`,
+    `- Transição: os últimos 8 a 12 quadros levam para a cena seguinte (a forma cresce e vira o fundo, a câmera atravessa, o corte é na batida), como na referência.`,
+    `- Fecho: a última cena termina com a marca${p.marca.site ? ", o site" : ""} e a chamada, parados e legíveis por pelo menos 45 quadros, com uma luz ou detalhe ainda vivo.`,
+    `- Som: exporte efeitos nos impactos, com sfx-pop.wav, sfx-ding.wav e sfx-whoosh.wav.`,
+    `- Proibido: emoji, ícone genérico enfileirado, cartão branco com sombra sem função, número ou prova que o dono não deu, texto de exemplo, e o mesmo desenho em todas as cenas.`,
+    ``,
+    `# Regras técnicas`,
+    `- Cada src/cenas/cena-N.tsx exporta: a cena (export default, sem props, usa useCurrentFrame()), nome (curto, ex.: "Abertura"), minimo (quadros que o desenho precisa, no mínimo o que a fala ocupa; a cena dura o maior dos dois) e efeitos: [[quadro, 'sfx-pop.wav', 0.4]]. O tipo está em src/tempos.ts.`,
+    `- src/cenas/index.ts e src/Video.tsx já juntam cenas, falas, trilha e som de corte: não mude. O que fica por cima do vídeo inteiro vai em src/camada.tsx; tire dele o que não for deste estilo.`,
+    `- Só Remotion, React, three e @react-three/fiber (3D dentro de ThreeCanvas de @remotion/three). Todo movimento sai do quadro atual: nada de CSS animation, setTimeout ou Math.random (use r() ou random()).`,
+    `- As peças de src/exemplos são de um app fictício: aproveite a técnica e troque todo texto. Se o cliente não tem app, não mostre celular nem selo de loja.`,
     comImagens
-      ? `- Quando uma cena pedir uma imagem que não dá para fazer bem com código (foto de produto, objeto realista, personagem, ilustração detalhada), não desenhe: acrescente o pedido em imagens.json, uma lista [{"arquivo": "nome-curto.png", "descricao": "o que a imagem mostra, em detalhes"}], e use <Imagem nome="nome-curto.png" style={...} /> de src/imagem.tsx. Outra IA gera o PNG sem fundo e ele aparece sozinho. No máximo 6 imagens no vídeo; o resto (formas, ícones, textos, gráficos) faça com código.`
-      : `- Faça tudo com código (formas, ícones, textos, gráficos, as telas e a logo enviadas). Não use imagem da internet.`,
+      ? `- Quando uma cena pedir uma imagem que não dá para fazer bem com código (produto, objeto realista, personagem, ilustração detalhada), não desenhe: acrescente o pedido em imagens.json, uma lista [{"arquivo": "nome-curto.png", "descricao": "o que a imagem mostra, material, luz, ângulo e as cores da marca, em detalhes"}], e use <Imagem nome="nome-curto.png" style={...} /> de src/imagem.tsx. Outra IA gera o PNG sem fundo e ele aparece sozinho. No máximo 6.`
+      : `- Faça tudo com código, com as imagens e a logo enviadas. Não use imagem da internet.`,
     gravados.length
       ? [
           `- O dono gravou ${gravados.length === 1 ? "um vídeo" : `${gravados.length} vídeos`} (public/videos: ${gravados.map((g) => `${g.arquivo}, ${g.segundos} s`).join("; ")}). Eles são o centro deste vídeo: a fala e a imagem são dele, o seu trabalho é cortar e pôr o motion por cima.`,
@@ -156,31 +193,34 @@ function promptAutor(p: Projeto, comImagens: boolean, comClipes: boolean): strin
     comClipes
       ? `- Quando uma cena pedir filmagem de verdade (pessoa, lugar, produto em uso, movimento real) que não dá para animar com código, peça um clipe: acrescente em clipes.json uma lista [{"arquivo": "nome-curto.mp4", "descricao": "o que acontece, enquadramento, câmera e luz", "segundos": de 3 a 15}] e use <Clipe nome="nome-curto.mp4" style={...} /> de src/clipe.tsx dentro de uma <Sequence>. O clipe chega vertical e sem som. No máximo 3 clipes no vídeo, porque cada um custa saldo do dono; o motion por cima (textos, marca, transições) continua sendo seu.`
       : "",
-    `- src/cenas/index.ts e src/Video.tsx já juntam as cenas, as falas, a trilha e os sons de corte: não mude. O que fica por cima do vídeo inteiro (grão, moldura, transições) vai em src/camada.tsx.`,
-    `- Peças prontas: src/ui.tsx (textos animados, ícones, grão), src/tema.ts (cores C, fontes PESADA, LEVE, MONO e UI, mola) e os exemplos de src/exemplos (celular 3D com as telas, líquido, lojas, cartão). Os exemplos são de um app fictício: aproveite a técnica e troque todo texto e ícone pelo que este cliente vende. Se o cliente não tem app, não mostre celular nem selo de loja.`,
-    `- Telas em public/telas e logo em public/marca (use staticFile). As telas tela-1.png a tela-4.png são do exemplo: só use as que o dono enviou.`,
-    `- Fontes: títulos em ${p.marca.fontes.titulos}, textos em ${p.marca.fontes.textos} (já carregadas em src/fontes.ts). Nunca fonte com serifa.`,
-    `- Cada texto precisa caber em 1080 px de largura e ficar legível no celular. Nada de texto em cima de texto.`,
     REGRAS_DE_TRABALHO,
     FALA_COM_O_DONO,
-    `- No fim rode \`node ../node_modules/typescript/bin/tsc --noEmit -p .\` e corrija os erros.`,
-    `- Não mexa em node_modules, versoes, fuse-motion.json, conversa.json, roteiro.json nem em public/audio.`,
+    `- Não mexa em node_modules, versoes, revisao, estilo, fuse-motion.json, conversa.json, roteiro.json nem em public/audio.`,
   ]
     .filter((l) => l !== "")
-    .join("\n");
+    .join("\n")
+    .replace(/\n# /g, "\n\n# ");
 }
 
-const PROMPT_REVISOR = [
-  `Revise o vídeo Remotion desta pasta antes do render, como diretor de arte exigente. As cenas estão em src/cenas. Confira e corrija só o que estiver errado:`,
-  `1. \`node ../node_modules/typescript/bin/tsc --noEmit -p .\` sem erros.`,
-  `2. Nome do cliente e site escritos exatamente como em src/marca.json, em todas as cenas.`,
-  `3. Nenhuma fonte com serifa; só as fontes da marca (src/marca.json) e as carregadas em src/fontes.ts.`,
-  `4. Textos que não cabem na largura de 1080 px ou que se sobrepõem.`,
-  `5. Cores vindas do objeto C de src/tema.ts, e nenhum texto do app fictício de src/exemplos.`,
-  REGRAS_DE_TRABALHO,
-  FALA_COM_O_DONO,
-  `Responda com uma lista curta do que corrigiu, em palavras do dono.`,
-].join("\n");
+/** A IA olha as fotos das cenas prontas ao lado das do estilo e conserta o que não está no nível. */
+function promptRevisao(p: Projeto, fotos: Fotografada[], quadros: string[]): string {
+  const telas = arquivosDoDono(p.id, "telas");
+  return [
+    `O app fotografou as cenas prontas deste vídeo (pasta revisao). Em cada cena, da foto 1 à 4: entrada, dois momentos do meio e perto do fim.`,
+    ...fotos.map((c) => `- Cena ${c.cena} (${c.total} quadros): ${c.fotos.map((x) => `revisao/${x.nome} (quadro ${x.quadro})`).join(", ") || "sem foto"}${c.erro ? `. A CENA QUEBROU: ${c.erro}` : ""}`),
+    `Abra TODAS as fotos${quadros.length ? ` e as do estilo (estilo/${quadros[0]} a estilo/${quadros.at(-1)})` : ""}, em paralelo, e julgue como um diretor de arte exigente. Conserte nas cenas tudo o que falhar:`,
+    `1. Cena quebrada, tela vazia ou quase vazia, elemento fora do lugar, imagem que não aparece, esticada ou cortada.`,
+    `2. Texto cortado, ilegível, pequeno, em cima de outro texto ou sem contraste. Nome da marca e site exatamente: ${p.marca.nome}${p.marca.site ? `, ${p.marca.site}` : ""}.`,
+    `3. Estilo: posta ao lado das fotos do estilo ${estiloPorId(p.estilo).nome}, a cena parece do mesmo estilo e do mesmo nível? Se está mais simples, refaça com a técnica de src/estilo/referencia.tsx.`,
+    `4. Movimento: se duas fotos seguidas da mesma cena são quase iguais, falta animação naquele trecho.`,
+    `5. Cores da marca em toda cena; só fontes da marca.`,
+    telas.length ? `6. Todas as imagens do dono aparecem com destaque: ${telas.join(", ")}.` : "",
+    `Depois rode \`node ../node_modules/typescript/bin/tsc --noEmit -p .\` e corrija os erros. Mexa só no que precisa.`,
+    REGRAS_DE_TRABALHO,
+    FALA_COM_O_DONO,
+    `Responda com uma lista curta do que melhorou, em palavras do dono.`,
+  ].filter(Boolean).join("\n");
+}
 
 /** Pedido ao ChatGPT para gerar as imagens que faltam (imagens.json). Sempre PNG, qualidade alta e sem fundo. */
 const promptImagens = (faltam: { arquivo: string; descricao: string }[]) =>
@@ -190,6 +230,11 @@ const promptImagens = (faltam: { arquivo: string; descricao: string }[]) =>
     `Salve cada uma exatamente no caminho indicado, copiando o PNG gerado com um comando só por imagem: Copy-Item -LiteralPath '<arquivo gerado>' -Destination 'public/imagens/<nome>.png'. Não mexa em nenhum outro arquivo.`,
     FALA_COM_O_DONO,
   ].join("\n");
+
+const fotosDoEstilo = (id: string) => {
+  const dir = join(pastaProjeto(id), "estilo");
+  return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith(".jpg")).sort() : [];
+};
 
 /** Imagens pedidas pela animação que ainda não existem. Nome de arquivo conferido: vira caminho. */
 export function imagensQueFaltam(pasta: string): { arquivo: string; descricao: string }[] {
@@ -207,7 +252,15 @@ export function imagensQueFaltam(pasta: string): { arquivo: string; descricao: s
     .slice(0, 6);
 }
 
-async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revisor", conta: Conta, texto: string, t: Trabalho) {
+/** As linhas "1. …" da resposta, uma por cena. Cena sem linha fica vazia. */
+export function lerPlano(resposta: string, cenas: number): string[] {
+  const plano = Array.from({ length: cenas }, () => "");
+  for (const m of resposta.matchAll(/^[\s*#-]*(?:cena\s*)?(\d{1,2})\s*[.):–-]\s*(.+)$/gim)) if (Number(m[1]) <= cenas && Number(m[1]) > 0) plano[Number(m[1]) - 1] = m[2].replace(/\*\*|`/g, "").trim().slice(0, 300);
+  return plano;
+}
+
+/** agente = de quem é a conversa; falaComo = o nome que o dono vê (a revisão continua a conversa da animação). */
+async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revisor", conta: Conta, texto: string, t: Trabalho, falaComo: Agente = agente, esforco?: string): Promise<string> {
   const pasta = pastaProjeto(p.id);
   let cena: number | undefined;
   const naCena = (arquivo: string) => {
@@ -217,6 +270,7 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
     cena = n;
     emitir(p.id, { tipo: "cena", n, ativa: true, pronta: cenaPronta(p.id, n) });
   };
+  let ultima = ""; // o último texto da IA
   const recusados = new Set<string>();
   const escritas = new Map<string, string>(); // ferramenta em andamento -> arquivo
   const r = await motorDe(conta).executarTurno({
@@ -224,13 +278,14 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
     pasta,
     sessaoId: ((agente === "autor" || agente === "roteiro") && p.sessoes?.[`${agente}:${conta.id}`]) || undefined,
     conta,
+    ...(esforco && conta.provedor === "claude" && { esforco }),
     sinal: t.abort.signal,
     eventos: {
       sessao: (s) => {
         if (agente === "autor" || agente === "roteiro") p.sessoes = { ...p.sessoes, [`${agente}:${conta.id}`]: s };
       },
-      texto: (tx) => emitir(p.id, { tipo: "mensagem", agente, texto: tx }),
-      parcial: (tx) => emitir(p.id, { tipo: "parcial", agente, texto: tx }),
+      texto: (tx) => emitir(p.id, { tipo: "mensagem", agente: falaComo, texto: (ultima = tx) }),
+      parcial: (tx) => emitir(p.id, { tipo: "parcial", agente: falaComo, texto: tx }),
       escrevendo: (arquivo, tx) => {
         naCena(arquivo);
         emitir(p.id, { tipo: "codigo", arquivo: basename(arquivo), texto: tx.slice(-1600) });
@@ -247,7 +302,7 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
           naCena(novo.path ?? arquivo ?? "");
           emitir(p.id, { tipo: "codigo", arquivo: basename(novo.path ?? arquivo ?? ""), texto: novo.newText.slice(-1600) });
         }
-        emitir(p.id, { tipo: "log", agente, texto: `${nome} · ${resumirEntrada(entrada)}`, arquivo: arquivo && basename(arquivo) });
+        emitir(p.id, { tipo: "log", agente: falaComo, texto: `${nome} · ${resumirEntrada(entrada)}`, arquivo: arquivo && basename(arquivo) });
       },
       resultado: (idUso) => {
         const n = numeroDaCena(escritas.get(idUso) ?? "");
@@ -261,7 +316,7 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
           // Primeiro a IA tenta de outro jeito; o dono só é chamado se ela insistir no mesmo comando.
           if (pedido.comando && !recusados.has(pedido.comando)) {
             recusados.add(pedido.comando);
-            emitir(p.id, { tipo: "log", agente, texto: `recusado sem perguntar · ${pedido.resumo}` });
+            emitir(p.id, { tipo: "log", agente: falaComo, texto: `recusado sem perguntar · ${pedido.resumo}` });
             return ok({ permitir: false, motivo: "Este comando não é liberado. Leia e procure com as ferramentas de leitura ou com Get-Content, Get-ChildItem e rg simples dentro desta pasta, e siga o trabalho." });
           }
           const id = randomUUID();
@@ -272,16 +327,19 @@ async function turno(p: Projeto, agente: "roteiro" | "autor" | "imagens" | "revi
           };
           t.permissoes.set(id, fim);
           sinal.addEventListener("abort", () => fim({ permitir: false }), { once: true });
-          emitir(p.id, { tipo: "permissao", id, agente, ferramenta: pedido.ferramenta, resumo: pedido.resumo });
+          emitir(p.id, { tipo: "permissao", id, agente: falaComo, ferramenta: pedido.ferramenta, resumo: pedido.resumo });
         }),
       limite: (info) => {
-        if (info.recusado) emitir(p.id, { tipo: "mensagem", agente, texto: "O limite da conta acabou. O trabalho para aqui e continua na mesma conta depois." });
+        if (info.recusado) emitir(p.id, { tipo: "mensagem", agente: falaComo, texto: "O limite da conta acabou. O trabalho para aqui e continua na mesma conta depois." });
       },
     },
   });
   if (cena) emitir(p.id, { tipo: "cena", n: cena, ativa: false, pronta: cenaPronta(p.id, cena) });
-  atualizarProjeto(p.id, { sessoes: p.sessoes }); // mesmo parado no meio, o próximo pedido continua a conversa
+  // Mesmo parado no meio, o próximo pedido continua a conversa. No roteiro quem grava é ajustarRoteiro: gravar o projeto
+  // aqui regravava roteiro.json com as falas antigas, por cima do que a IA acabou de escrever.
+  if (agente !== "roteiro") atualizarProjeto(p.id, { sessoes: p.sessoes });
   if (!r.ok) throw new Error(r.erro ?? "A IA parou com erro.");
+  return ultima;
 }
 
 /** Gera o vídeo inteiro (ajuste = só um turno do autor com o pedido). Não lança: tudo vira evento. */
@@ -289,7 +347,9 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
   const p = lerProjeto(id);
   if (!p || trabalhos.has(id)) return;
   // Vídeo que nunca ficou pronto (deu erro no começo): a mensagem do dono começa o vídeo do zero, com conversa nova.
-  const ajuste = pedido && videoFeito(id) ? pedido : undefined;
+  // Vídeo de versão antiga parado no meio também recomeça: o molde dele não tem as peças que a IA usa hoje.
+  const antigo = !existsSync(join(pastaProjeto(id), "src", "motion.tsx"));
+  const ajuste = pedido && videoFeito(id) && !(antigo && cenasDoProjeto(id).some((pronta) => !pronta)) ? pedido : undefined;
   const fila: string[] = [];
   const t: Trabalho = { abort: new AbortController(), permissoes: new Map(), fila };
   trabalhos.set(id, t);
@@ -312,6 +372,7 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
         emitir(id, { tipo: "etapa", agente: "autor", status: "feito", frase: "Pedido feito" });
       }
     };
+    const faltavam = !!ajuste && cenasDoProjeto(id).some((pronta) => !pronta); // "continuar": no fim também confere
     if (!ajuste) {
       // Com vídeo gravado, a voz é a da pessoa no vídeo: a narração por cima ficaria duplicada.
       const comGravado = existsSync(join(pastaProjeto(id), "videos.json")) && lerJson<unknown[]>(join(pastaProjeto(id), "videos.json")).length > 0;
@@ -325,10 +386,35 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
       if (t.abort.signal.aborted) throw new Error("Parado.");
     }
     atual = "autor";
-    emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: ajuste ? "Fazendo o seu pedido…" : "Criando as cenas…" });
-    await turno(p, "autor", autor, ajuste ?? promptAutor(p, !!deImagens, !!lerChave("higgsfield")) + (pedido ? `\n\nO dono também pediu: ${pedido}` : ""), t);
-    const semCena = cenasDoProjeto(id).flatMap((pronta, i) => (pronta ? [] : [i + 1]));
-    if (!ajuste && semCena.length) await turno(p, "autor", autor, `Faltam cenas, ainda em rascunho: ${semCena.map((n) => `src/cenas/cena-${n}.tsx`).join(", ")}. Crie agora, uma de cada vez.`, t);
+    emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: ajuste ? "Fazendo o seu pedido…" : "Preparando o estilo…" });
+    const temMaterial = existsSync(join(pastaProjeto(id), "src", "estilo", "referencia.tsx"));
+    const material = ajuste && (temMaterial || antigo) ? { codigo: temMaterial, quadros: fotosDoEstilo(id) } : await prepararEstilo(id, p.estilo);
+    const completo = promptAutor(p, material, !!deImagens, !!lerChave("higgsfield"));
+    // Conta trocada no meio do vídeo: a conversa nova não sabe de nada, então vai tudo de novo junto com o pedido.
+    const semConversa = !p.sessoes?.[`autor:${autor.id}`];
+    const cenaPor = (n: number) => `src/cenas/cena-${n}.tsx`;
+    const faltando = () => cenasDoProjeto(id).flatMap((pronta, i) => (pronta ? [] : [i + 1]));
+    let plano: string[] = [];
+    if (!ajuste) {
+      // Primeiro o plano, rápido: o dono vê o que vem em cada cena em vez de esperar minutos no escuro.
+      emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: "Estudando o estilo e planejando as cenas…" });
+      const r = await turno(p, "autor", autor, `${completo}${pedido ? `\n\nO dono também pediu: ${pedido}` : ""}\n\n# Agora\nFaça só os passos 1 e 2, sem gravar nenhum arquivo. Seja rápido: os detalhes você resolve em cada cena. Termine com o plano para o dono, uma linha por cena, no formato "1. o que ele vai ver", com até 20 palavras cada.`, t, "autor", "medium");
+      plano = lerPlano(r, p.roteiro.falas.length);
+      if (plano.some(Boolean)) emitir(id, { tipo: "plano", cenas: plano });
+    } else if (!faltavam) {
+      await turno(p, "autor", autor, semConversa ? `${completo}\n\n# Agora\nEste vídeo já existe: leia as cenas e faça só isto: ${ajuste}` : ajuste, t);
+    }
+    // Uma cena por vez, até não sobrar rascunho: o dono vê uma nova a cada pouco e nenhuma fica para trás.
+    if (!ajuste || faltavam) {
+      for (const n of faltando()) {
+        const total = p.roteiro.falas.length;
+        emitir(id, { tipo: "etapa", agente: "autor", status: "trabalhando", frase: `Criando a cena ${n} de ${total}…` });
+        const primeira = !p.sessoes?.[`autor:${autor.id}`] ? `${completo}\n\n# Agora\nEste vídeo já começou: leia as cenas prontas para continuar no mesmo estilo.\n` : "";
+        await turno(p, "autor", autor, `${primeira}Grave agora ${cenaPor(n)}, completa e animada, com o nível de qualidade pedido${plano[n - 1] ? `: ${plano[n - 1]}` : "."}${n > 1 ? ` Ela começa do jeito que a cena ${n - 1} termina.` : ""}${n === total ? " É o fecho do vídeo." : ""} Pense só nesta cena e grave. Depois diga ao dono, em uma frase, o que ele está vendo.`, t);
+        if (!cenaPronta(id, n)) await turno(p, "autor", autor, `A cena ${n} continua em rascunho. Grave ${cenaPor(n)} agora.`, t);
+      }
+      if (faltando().length) throw new Error(`A IA não conseguiu criar ${faltando().length === 1 ? "a cena" : "as cenas"} ${faltando().join(", ")}. Clique em Continuar.`);
+    }
     emitir(id, { tipo: "etapa", agente: "autor", status: "feito", frase: ajuste ? "Pedido feito" : "Cenas prontas" });
     await atender();
     const faltam = deImagens ? imagensQueFaltam(pastaProjeto(id)) : [];
@@ -358,17 +444,32 @@ export async function gerar(id: string, pedido?: string): Promise<void> {
       }
       emitir(id, { tipo: "etapa", agente: "clipes", status: "feito", frase: `${prontos} de ${clipes.length} clipes prontos` });
     }
-    if (revisor && !ajuste) {
+    // A IA nunca via o resultado: agora o app fotografa as cenas e ela mesma olha e conserta.
+    if (!ajuste || faltavam) {
       atual = "revisor";
-      if (!revisor.logado) throw new Error(`A conta ${revisor.nome} está sem login. Entre de novo em Contas e equipe.`);
-      emitir(id, { tipo: "etapa", agente: "revisor", status: "trabalhando", frase: "Conferindo textos, fontes e cores…" });
-      await turno(p, "revisor", revisor, PROMPT_REVISOR, t);
-      emitir(id, { tipo: "etapa", agente: "revisor", status: "feito", frase: "Revisão feita" });
+      const quem = revisor ?? autor;
+      if (!quem.logado) throw new Error(`A conta ${quem.nome} está sem login. Entre de novo em Contas e equipe.`);
+      for (let vez = 1; vez <= 2; vez++) {
+        emitir(id, { tipo: "etapa", agente: "revisor", status: "trabalhando", frase: vez === 1 ? "Fotografando as cenas para conferir…" : "Conferindo de novo…" });
+        const fotos = await fotografar(id, t.abort.signal).catch((e): Fotografada[] => {
+          if (t.abort.signal.aborted) throw e;
+          emitir(id, { tipo: "log", agente: "revisor", texto: `fotos falharam · ${(e as Error).message.slice(0, 500)}` });
+          return [{ cena: 0, total: 0, fotos: [], erro: (e as Error).message.slice(0, 600) }];
+        });
+        if (vez === 2 && !fotos.some((c) => c.erro)) break; // a segunda vez é só para o que ainda quebra
+        emitir(id, { tipo: "etapa", agente: "revisor", status: "trabalhando", frase: "Olhando cada cena e melhorando…" });
+        const texto = promptRevisao(p, fotos, material.quadros);
+        // Mesma conta da animação: continua a conversa dela, que já conhece o estilo e as cenas.
+        await turno(p, quem.id === autor.id ? "autor" : "revisor", quem, texto, t, "revisor");
+      }
+      emitir(id, { tipo: "etapa", agente: "revisor", status: "feito", frase: "Cenas conferidas" });
       await atender();
     }
     emitir(id, { tipo: "fim", ok: true });
   } catch (e) {
-    const erro = t.abort.signal.aborted ? "Parado." : (e as Error).message;
+    const feitas = cenasDoProjeto(id), prontas = feitas.filter(Boolean).length;
+    const conta = !t.abort.signal.aborted && atual === "autor" && prontas < feitas.length ? `${prontas} de ${feitas.length} cenas prontas. ` : "";
+    const erro = conta + (t.abort.signal.aborted ? "Parado." : traduzir((e as Error).message));
     emitir(id, { tipo: "etapa", agente: atual, status: "erro", frase: erro });
     emitir(id, { tipo: "fim", ok: false, erro });
   } finally {
@@ -417,21 +518,28 @@ export async function ajustarRoteiro(id: string, pedido: string, ideia = false):
     const conta = listarContas().find((c) => c.id === (equipe.roteiro ?? equipe.autor)); // sem conta própria: a mesma da animação
     if (!conta?.logado) throw new Error("Escolha uma conta com login para o roteiro.");
     emitir(id, { tipo: "etapa", agente: "roteiro", status: "trabalhando", frase: ideia ? "Escrevendo o roteiro…" : "Reescrevendo o roteiro…" });
+    const telas = arquivosDoDono(id, "telas"), estilo = estiloPorId(p.estilo);
     const texto = [
-      `Você é o roteirista de um vídeo vertical curto de ${p.marca.nome}${p.marca.site ? ` (site ${p.marca.site})` : ""}.`,
-      `O roteiro está em roteiro.json, no campo "falas": uma frase curta por cena, falada pelo locutor. Hoje são ${p.roteiro.falas.length} cenas.`,
-      p.roteiro.pedido ? `Briefing do vídeo: ${p.roteiro.pedido}` : "",
+      `Você é roteirista de vídeos curtos que vendem. Escreva para um vídeo vertical de ${p.marca.nome}${p.marca.site ? ` (site ${p.marca.site})` : ""}.`,
+      ideia ? `O que o dono pediu: ${pedido}` : [p.roteiro.pedido ? `O que o dono pediu no começo: ${p.roteiro.pedido}` : "", `Roteiro de hoje:\n${p.roteiro.falas.map((x, i) => `${i + 1}. ${x}`).join("\n") || "(vazio)"}`, `Pedido de mudança: ${pedido}`].filter(Boolean).join("\n"),
+      p.marca.regras ? `Regras da marca: ${p.marca.regras}` : "",
+      telas.length ? `O dono enviou imagens: ${telas.map((x) => `public/telas/${x}`).join(", ")}. Abra todas antes de escrever: elas mostram o que ele vende.` : "",
+      `O vídeo vai ser animado no estilo "${estilo.nome}" (${estilo.resumo}): escreva falas que rendam imagem e movimento.`,
       ideia
-        ? `Escreva o roteiro do zero a partir desta ideia do dono: ${pedido}\nUm vídeo vertical de 15 a 30 segundos: a primeira fala prende a atenção logo de cara, as do meio mostram o que o cliente ganha e uma prova, a última chama para a ação${p.marca.site ? ` e cita o site ${p.marca.site}` : ""}. De 4 a 8 falas de até 12 palavras, no tom que a ideia pedir.`
-        : `Pedido do dono agora: ${pedido}`,
-      `Edite só o campo "falas" de roteiro.json (pode mudar o número de cenas, de 3 a 12). Frases curtas, em português do Brasil, com o nome da marca escrito exatamente assim: ${p.marca.nome}. Não mexa em nenhum outro arquivo.`,
+        ? `De 4 a 7 falas, de 15 a 30 segundos no total, até 12 palavras por fala. A primeira prende em 2 segundos (uma dor, uma pergunta ou uma surpresa específica deste negócio). As do meio mostram, uma por vez, o que muda na vida do cliente, em coisas concretas. A última chama para uma ação só${p.marca.site ? ` e cita ${p.marca.site}` : ""}.`
+        : `Mude o que o pedido diz e mantenha o resto. De 3 a 12 falas, até 14 palavras cada.`,
+      `Escreva como gente fala no Brasil. Evite frase que serviria para qualquer empresa ("tudo em um só lugar", "soluções inovadoras", "qualidade e confiança"). Não invente número, prêmio, depoimento nem função que o dono não citou.`,
+      `Escreva o nome da marca exatamente assim: ${p.marca.nome}. Grave em roteiro.json, só no campo "falas" (lista de textos, uma fala por cena). Não mexa em mais nada.`,
+      `No fim, conte ao dono em até 3 frases curtas a ideia do roteiro e, se faltar algo que deixaria mais forte (preço, público, diferencial), peça. Não repita as falas: ele já vê na tela.`,
       FALA_COM_O_DONO,
     ].filter(Boolean).join("\n");
     await turno(p, "roteiro", conta, texto, t);
     const novo = lerJson<{ falas?: unknown }>(join(pastaProjeto(id), "roteiro.json"));
     const falas = Array.isArray(novo.falas) ? novo.falas.map(String).map((f) => f.trim()).filter(Boolean).slice(0, 20) : [];
-    if (!falas.length) throw new Error("O roteirista deixou o roteiro vazio.");
-    atualizarProjeto(id, { roteiro: { ...p.roteiro, falas } });
+    // A ideia vira o briefing do vídeo: a animação também precisa saber o que o dono pediu.
+    atualizarProjeto(id, { sessoes: p.sessoes, ...(falas.length && { roteiro: { ...p.roteiro, falas, pedido: ideia ? pedido : p.roteiro.pedido } }) });
+    if (!falas.length) throw new Error("A IA não escreveu nenhuma fala. Conte a ideia com mais detalhes e tente de novo.");
+    if (JSON.stringify(falas) === JSON.stringify(p.roteiro.falas)) throw new Error("A IA não mudou nenhuma fala. Diga o que quer diferente.");
     emitir(id, { tipo: "etapa", agente: "roteiro", status: "feito", frase: `${falas.length} cenas` });
     emitir(id, { tipo: "fim", ok: true });
   } catch (e) {

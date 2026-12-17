@@ -3,7 +3,7 @@ import { ArrowUp, Check, ChevronDown, ChevronUp, Code, FolderOpen, LoaderCircle,
 import { api, type Agente, type Estado, type Evento, type Projeto } from "./api";
 import { Agentes, NOME as NOME_IA, PRINCIPAL, type ProvedorIa } from "./Agentes";
 import { IconeIa } from "./IconeIa";
-import { emPalavras, movimentos } from "./leitura";
+import { emPalavras } from "./leitura";
 import { LinhaDoTempo } from "./LinhaDoTempo";
 import { Mesa, rotuloDa, tipoDa, type Feito } from "./Mesa";
 import { Microfone } from "./Microfone";
@@ -43,9 +43,13 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const [texto, setTexto] = useState("");
   const [cenaDoPedido, setCenaDoPedido] = useState<number>();
   const [erro, setErro] = useState("");
+  // Cenas gravadas, na ordem em que saíram: o cursor monta uma por vez, mesmo com a IA já adiantada na próxima.
+  const [prontasAgora, setProntasAgora] = useState<number[]>([]);
+  const [noPalco, setNoPalco] = useState(0);
+  const [montando, setMontando] = useState(false);
+  const [plano, setPlano] = useState<string[]>([]); // o que vem em cada cena
   const [feitos, setFeitos] = useState<Feito[]>([]);
   const [geracao, setGeracao] = useState(1); // muda a cada vídeo gerado do zero: a prévia esquece as peças montadas
-  const ultimoMov = useRef(0);
   const rolagem = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
 
@@ -64,7 +68,11 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
       if (e.tipo === "mensagem") setParcial("");
       else if (e.tipo === "parcial") setParcial(e.texto);
       else if (e.tipo === "codigo") setCodigo(e);
-      else if (e.tipo === "cena" && aoVivo && e.pronta) setSalvo((n) => n + 1);
+      else if (e.tipo === "plano") setPlano(e.cenas);
+      else if (e.tipo === "cena" && aoVivo && e.pronta) {
+        setSalvo((n) => n + 1);
+        setProntasAgora((l) => (l.at(-1) === e.n ? l : [...l, e.n]));
+      }
       if (e.tipo === "cena") setCenas((l) => l.map((c, i) => (i + 1 === e.n ? { pronta: e.pronta, ativa: e.ativa } : e.ativa ? { ...c, ativa: false } : c)));
       else if (e.tipo === "permissao") setPedidos((p) => [...p, e]);
       else if (e.tipo === "permissaoRespondida") setPedidos((p) => p.filter((x) => x.id !== e.id));
@@ -80,6 +88,10 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           if (e.agente === "voz") {
             setCenas(projeto.roteiro.falas.map(() => ({ pronta: false, ativa: false })));
             setFeitos([]);
+            setProntasAgora([]);
+            setPlano([]);
+            setNoPalco(0);
+            setMontando(false);
             setGeracao(Date.now());
           }
         }
@@ -135,11 +147,18 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const criando = ocupado && trabalhando !== "render" && trabalhando !== "roteiro";
   // Antes do primeiro arquivo a IA já trabalha na cena 1.
   const daIa = ativa ?? (trabalhando === "autor" && cenas.length > 0 && !prontas ? 1 : undefined);
-  const cena = typeof vista === "number" ? vista : vista === "ia" && criando ? daIa : undefined;
+  const cena = typeof vista === "number" ? vista : vista === "ia" && criando ? prontasAgora[noPalco] ?? daIa : undefined;
+  // Passa para a próxima cena pronta quando a do palco terminou de ser montada e tocou um pouco.
+  const temOutra = noPalco < prontasAgora.length - 1;
+  useEffect(() => {
+    if (!criando || montando || !temOutra) return;
+    const t = setTimeout(() => setNoPalco((i) => i + 1), 5000);
+    return () => clearTimeout(t);
+  }, [criando, montando, temOutra, noPalco]);
   const esperando = vista === "ia" && criando && !daIa && cenas.length > 0 && !prontas;
   const semVersao = cena !== undefined && !cenas[cena - 1]?.pronta;
   const frente = esperando || semVersao ? (
-    <Criando projeto={projeto} cena={cena}
+    <Criando projeto={projeto} cena={cena} plano={cena ? plano[cena - 1] : undefined} exemplo={`${estado.galeria}/${projeto.estilo}.mp4`} estilo={estado.estilos.find((e) => e.id === projeto.estilo)?.nome ?? ""}
       titulo={cena ? (cena === daIa ? `Criando a cena ${cena}` : `Cena ${cena} na fila`) : trabalhando === "voz" ? etapas.voz?.frase ?? "" : "Preparando as cenas…"} />
   ) : undefined;
   const inteiro = !cena && !frente;
@@ -147,7 +166,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
   const percentual = trabalhando === "render" ? Math.round(render ? (render.quadro / render.total) * 100 : 0) : Math.round(
     (Object.keys(PESO) as (keyof typeof PESO)[]).reduce((soma, a) => {
       const s = etapas[a]?.status;
-      if (s === "feito" || (a === "revisor" && !projeto.equipe.revisor && etapas.autor?.status === "feito")) return soma + PESO[a];
+      if (s === "feito") return soma + PESO[a];
       if (s !== "trabalhando") return soma;
       const parte = a === "autor" ? prontas / Math.max(1, cenas.length) : a === "render" && render ? render.quadro / render.total : 0.3;
       return soma + PESO[a] * Math.min(0.95, parte);
@@ -168,23 +187,24 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
 
   const contaDe = (a: Agente | "dono") => (a === "roteiro" || a === "autor" || a === "revisor" || a === "imagens" ? estado.contas.find((c) => c.id === (projeto.equipe[a] ?? projeto.equipe.autor)) : undefined);
   const quemCria = trabalhando === "autor" || trabalhando === "revisor" || trabalhando === "imagens" ? contaDe(trabalhando) : undefined;
+  const papel = trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação";
   const cursores = ocupado && quemCria && vista === "ia" && (
-    <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={trabalhando === "revisor" ? "revisão" : trabalhando === "imagens" ? "imagens" : "animação"} salvo={salvo} elementos={ponte.elementos} mandar={ponte.mandar} />
+    <Agentes provedor={(quemCria.provedor as ProvedorIa) ?? "claude"} papel={papel} salvo={salvo} elementos={ponte.elementos} mandar={ponte.mandar} aoMontar={setMontando} />
   );
 
   // O que entra na mesa de trabalho: cada elemento que a prévia viu nascer e cada movimento novo no que a IA escreve.
   const provedorIa: ProvedorIa = quemCria && quemCria.provedor in PRINCIPAL ? (quemCria.provedor as ProvedorIa) : "claude";
-  const anotar = (novos: Omit<Feito, "cena" | "quem" | "tom" | "n">[]) => daIa && setFeitos((l) => [...l, ...novos.map((f, i) => ({ ...f, cena: daIa, quem: NOME_IA[provedorIa], tom: PRINCIPAL[provedorIa][1], n: Date.now() + i }))].slice(-300));
+  const anotar = (novos: Omit<Feito, "cena" | "quem" | "tom" | "n">[]) => cena && setFeitos((l) => [...l, ...novos.map((f, i) => ({ ...f, cena, quem: NOME_IA[provedorIa], tom: PRINCIPAL[provedorIa][1], n: Date.now() + i }))].slice(-300));
   useEffect(() => {
     // O fundo muda de tom enquanto anima: na mesa conta uma vez por cena.
-    const temFundo = feitos.some((f) => f.cena === daIa && f.tipo === "fundo");
+    const temFundo = feitos.some((f) => f.cena === cena && f.tipo === "fundo");
     if (criando && ponte.elementos) anotar(ponte.elementos.caixas.map((c) => ({ tipo: tipoDa(c), rotulo: rotuloDa(c), cor: c.cor })).filter((f, i, l) => f.tipo !== "fundo" || (!temFundo && l.findIndex((x) => x.tipo === "fundo") === i)));
   }, [ponte.elementos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const montava = useRef(false);
   useEffect(() => {
-    const m = codigo ? movimentos(codigo.texto) : 0;
-    if (criando && m > ultimoMov.current) anotar([{ tipo: "movimento", rotulo: "a cena" }]);
-    ultimoMov.current = m;
-  }, [codigo]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (criando && montava.current && !montando) anotar([{ tipo: "movimento", rotulo: "a cena" }]);
+    montava.current = montando;
+  }, [montando]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ultimaEtapa = itens.findLastIndex((i) => i.tipo === "etapa" && i.status === "trabalhando");
 
@@ -194,7 +214,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
         <div className="barra-previa">
           <span className="o-que-e">{criando && !inteiro ? <Radio size={18} color="var(--lima)" aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
             <b>{cena ? `Cena ${cena}` : inteiro ? (gerado ? "Vídeo inteiro" : "Exemplo do estilo") : "Ao vivo"}</b>
-            {cena && <small>{cena === daIa ? (semVersao ? "criando agora" : "a IA está nesta cena") : semVersao ? "na fila" : nomeCena(cena - 1)}</small>}
+            {cena && <small>{semVersao ? (cena === daIa ? "criando agora" : "na fila") : criando && daIa && daIa !== cena ? `${nomeCena(cena - 1)} · a IA já está na cena ${daIa}` : nomeCena(cena - 1)}</small>}
           </span>
           {(criando || typeof vista === "number") && (
             <span className="segmentos" role="group" aria-label="O que ver">
@@ -224,7 +244,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
               acoes={inteiro && <button className="link" aria-expanded={linha} onClick={() => setLinha(!linha)}>Linha do tempo {linha ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</button>} />
           </div>
         </div>
-        {criando && vista === "ia" && cenas.length > 0 && <Mesa feitos={feitos} cenas={cenas.length} ativa={daIa} />}
+        {criando && vista === "ia" && cenas.length > 0 && <Mesa feitos={feitos} cenas={cenas.length} ativa={cena} />}
         {linha && inteiro && info && <LinhaDoTempo estado={estado} projeto={projeto} info={info} quadro={quadro} ir={ir} />}
       </section>
 
@@ -239,7 +259,7 @@ export function Estudio({ estado, projeto, recarregar, abrirContas }: { estado: 
           {ocupado && <div className="progresso" role="progressbar" aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso do vídeo"><i style={{ width: `${percentual}%` }} /></div>}
           {ocupado && trabalhando !== "roteiro" && (
             <ol className="etapas" aria-label="Etapas do vídeo">
-              {(["voz", "autor", ...(projeto.equipe.imagens ? ["imagens" as const] : []), ...(estado.chaves.higgsfield ? ["clipes" as const] : []), ...(projeto.equipe.revisor ? ["revisor" as const] : []), "render"] as Agente[]).map((a) => {
+              {(["voz", "autor", ...(projeto.equipe.imagens ? ["imagens" as const] : []), ...(estado.chaves.higgsfield ? ["clipes" as const] : []), "revisor", "render"] as Agente[]).map((a) => {
                 const s = etapas[a]?.status ?? "aguardando";
                 return (
                   <li key={a} className={s}>
@@ -320,13 +340,17 @@ function Agora({ item }: { item?: Item }) {
   return <p className="passo"><LoaderCircle size={15} className="girando" /><span>{texto}… {seg > 4 && `${seg} s`}</span></p>;
 }
 
-/** Enquanto a cena não tem a primeira versão: a fala dela nas cores da marca; os cursores da IA trabalham por cima. */
-function Criando({ projeto, cena, titulo }: { projeto: Projeto; cena?: number; titulo: string }) {
+/** Enquanto a cena não tem a primeira versão: o vídeo de exemplo do estilo, que é o que a IA está estudando, e a fala da cena. */
+function Criando({ projeto, cena, titulo, exemplo, estilo, plano }: { projeto: Projeto; plano?: string; cena?: number; titulo: string; exemplo: string; estilo: string }) {
   const { cores } = projeto.marca;
   return (
     <div className="criando" style={{ background: `radial-gradient(circle at 50% 30%, ${cores.escura}, ${cores.fundo} 75%)` }}>
-      <span className="titulo-criando"><LoaderCircle size={16} className="girando" aria-hidden="true" /> {titulo}</span>
-      {cena && <p>{projeto.roteiro.falas[cena - 1]}</p>}
+      <video src={exemplo} autoPlay muted loop playsInline aria-hidden="true" onError={(e) => e.currentTarget.remove()} />
+      <div className="sobre-exemplo">
+        <span className="titulo-criando"><LoaderCircle size={16} className="girando" aria-hidden="true" /> {titulo}</span>
+        {cena && <p>{plano || projeto.roteiro.falas[cena - 1]}</p>}
+        {estilo && <small>Ao fundo, um exemplo do estilo {estilo}</small>}
+      </div>
     </div>
   );
 }

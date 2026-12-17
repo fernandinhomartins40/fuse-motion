@@ -1,7 +1,7 @@
 // Pastas e projetos de vídeo. As contas de IA ficam em contas.ts.
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -116,11 +116,23 @@ export function segundosDasFalas(id: string): number[] {
   return existsSync(arquivo) ? lerJson<{ segundos: number[] }>(arquivo).segundos : [];
 }
 
-/** Grava o projeto e o que o vídeo lê: src/marca.json e roteiro.json. */
+/** Tela de exemplo do molde (vídeos antigos guardam cópia em public/telas): não é do dono, nunca aparece como dele. */
+export const deExemplo = (arquivo: string): boolean => {
+  const exemplo = join(MOLDE, "public", "exemplo", basename(arquivo));
+  return existsSync(exemplo) && statSync(exemplo).size === statSync(arquivo).size;
+};
+/** Arquivos que o dono enviou: "telas" (fotos, telas, produtos) ou "marca" (logo). */
+export function arquivosDoDono(id: string, pasta: "telas" | "marca"): string[] {
+  const dir = join(pastaProjeto(id), "public", pasta);
+  return existsSync(dir) ? readdirSync(dir).filter((n) => /\.(png|jpe?g|webp|svg)$/i.test(n) && !deExemplo(join(dir, n))) : [];
+}
+
+/** Grava o projeto e o que o vídeo lê: src/marca.json (com a logo e as imagens do dono) e roteiro.json. */
 export function salvarProjeto(p: Projeto): void {
   const pasta = pastaProjeto(p.id);
   gravarJson(arquivoProjeto(p.id), p);
-  gravarJson(join(pasta, "src", "marca.json"), { nome: p.marca.nome, site: p.marca.site, cores: p.marca.cores, fontes: p.marca.fontes });
+  const logo = arquivosDoDono(p.id, "marca")[0];
+  gravarJson(join(pasta, "src", "marca.json"), { nome: p.marca.nome, site: p.marca.site, cores: p.marca.cores, fontes: p.marca.fontes, logo: logo ? `marca/${logo}` : "", telas: arquivosDoDono(p.id, "telas").map((n) => `telas/${n}`) });
   gravarJson(join(pasta, "roteiro.json"), { falas: p.roteiro.falas, pronuncia: p.roteiro.pronuncia });
 }
 

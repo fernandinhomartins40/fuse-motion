@@ -54,4 +54,11 @@ export const Video: React.FC = () => {
   );
 };
 
-export const Raiz: React.FC = () => <Composition id="Video" component={Video} durationInFrames={TOTAL} fps={FPS} width={1080} height={1920} />;
+const FORMATO = { fps: FPS, width: 1080, height: 1920 };
+export const Raiz: React.FC = () => (
+  <>
+    <Composition id="Video" component={Video} durationInFrames={TOTAL} {...FORMATO} />
+    {/* Cada cena sozinha, para as fotos da revisão (fotos.mjs). */}
+    {CAPITULOS.map((c, i) => <Composition key={i} id={`cena-${i + 1}`} component={c.default} durationInFrames={DUR[i]} {...FORMATO} />)}
+  </>
+);

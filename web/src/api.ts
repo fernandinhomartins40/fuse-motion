@@ -48,6 +48,7 @@ export type Evento =
   | { tipo: "log"; agente: Agente; texto: string; arquivo?: string }
   | { tipo: "mensagem"; agente: Agente | "dono"; texto: string; naFila?: boolean }
   | { tipo: "cena"; n: number; ativa: boolean; pronta: boolean }
+  | { tipo: "plano"; cenas: string[] }
   | { tipo: "codigo"; arquivo: string; texto: string }
   | { tipo: "parcial"; agente: Agente; texto: string }
   | { tipo: "permissao"; id: string; agente: Agente; ferramenta: string; resumo: string }

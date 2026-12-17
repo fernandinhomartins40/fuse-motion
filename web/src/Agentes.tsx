@@ -21,7 +21,7 @@ export const nomeDa = (c: Caixa) => (c.texto ? `"${c.texto.length > 28 ? `${c.te
 export const tempoDe = (c: Caixa) => (c.texto ? Math.min(2200, Math.max(450, c.texto.length * 70)) : c.w > 0.9 && c.h > 0.9 ? 900 : 650);
 const CHEGAR = 650, PINTAR = 550;
 
-export function Agentes({ provedor, papel, salvo, elementos, mandar }: { provedor: ProvedorIa; papel: string; salvo: number; elementos?: { n: number; caixas: Caixa[] }; mandar: (acao: Acao, id?: string, ms?: number) => void }) {
+export function Agentes({ provedor, papel, salvo, elementos, mandar, aoMontar }: { provedor: ProvedorIa; papel: string; salvo: number; elementos?: { n: number; caixas: Caixa[] }; mandar: (acao: Acao, id?: string, ms?: number) => void; aoMontar: (montando: boolean) => void }) {
   const [ia, setIa] = useState<Ponto>({ x: 46, y: 40, clique: 0, visivel: true });
   const [cor, setCor] = useState<Ponto>({ x: 70, y: 70, clique: 0, visivel: false });
   const [mov, setMov] = useState<Ponto>({ x: 30, y: 25, clique: 0, visivel: false });
@@ -41,6 +41,7 @@ export function Agentes({ provedor, papel, salvo, elementos, mandar }: { provedo
       depois(CHEGAR, () => {
         setMov((p) => ({ ...p, clique: Date.now() }));
         mandar("animar");
+        aoMontar(false);
       });
       return;
     }
@@ -68,7 +69,9 @@ export function Agentes({ provedor, papel, salvo, elementos, mandar }: { provedo
   useEffect(() => {
     if (!elementos?.caixas.length) return;
     fila.current.push(...elementos.caixas);
-    if (!andando.current) proximo();
+    if (andando.current) return;
+    aoMontar(true);
+    proximo();
   }, [elementos]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => relogios.current.forEach(clearTimeout), []);
 

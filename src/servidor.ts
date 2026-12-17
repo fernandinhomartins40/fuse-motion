@@ -8,7 +8,7 @@ import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves
 import { transcreverNaNuvem } from "./nuvem.js";
 import { criarTranscritor } from "./transcricao.js";
 import { cenasDoProjeto } from "./cenas.js";
-import { criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerJson, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { arquivosDoDono, criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerJson, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, instalandoAntigravity, instalarAntigravity, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, temAntigravity, usarAchada } from "./contas.js";
 import { atualizarEstilos, atualizarPremium, estilos, liberado, listarPacotes } from "./estilos.js";
 import { atualizarFontes, fontesNoProjeto, nomesDasFontes } from "./fontes.js";
@@ -42,7 +42,7 @@ function subirPrevia() {
 function prepararOficina() {
   mkdirSync(OFICINA, { recursive: true });
   const origem = join(RECURSOS, "oficina");
-  for (const a of ["package.json", "vite.config.mjs"]) copyFileSync(join(origem, a), join(OFICINA, a));
+  for (const a of ["package.json", "vite.config.mjs", "fotos.mjs"]) copyFileSync(join(origem, a), join(OFICINA, a));
   // App instalado: node_modules vem pronto no instalador (Remotion, Vite, TypeScript, Chrome do render).
   // Um atalho de pasta (junction) aponta para ele: nada de copiar centenas de MB nem de npm no PC do cliente.
   const deFabrica = join(origem, "node_modules");
@@ -215,10 +215,7 @@ const projetoOu404 = (id: string, res: express.Response): Projeto | undefined =>
   if (!p) res.status(404).json({ erro: "Projeto não encontrado." });
   return p;
 };
-const arquivosDe = (id: string, pasta: string) => {
-  const dir = join(pastaProjeto(id), "public", pasta);
-  return existsSync(dir) ? readdirSync(dir).filter((n) => /\.(png|jpe?g|webp|svg)$/i.test(n)) : [];
-};
+const arquivosDe = arquivosDoDono;
 
 const primeiraBusca = atualizarEstilos();
 app.get("/api/estado", async (_req, res) => {
@@ -269,7 +266,7 @@ app.post("/api/projetos", async (req, res) => {
   const p = criarProjeto(nome, {
     estilo: estilos()[0].id,
     marca: { nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa.", fontes: { titulos: "Anton", textos: "Inter" } },
-    roteiro: { falas: [`Conheça ${nome}.`, "Tudo o que você precisa, na palma da sua mão.", `${nome}. Baixe agora.`], pronuncia: {}, pedido: "" },
+    roteiro: { falas: [], pronuncia: {}, pedido: "" }, // vazio de propósito: texto de exemplo virava vídeo
     voz: { provedor: lerChave("elevenlabs") ? "elevenlabs" : "nenhuma", vozId: VOZ_PADRAO.elevenlabs },
     equipe: equipePadrao(), // a que o dono definiu em Contas e equipe
   });
@@ -310,7 +307,6 @@ app.put("/api/projetos/:id", async (req, res) => {
   }
   if (b.roteiro) {
     const falas = (Array.isArray(b.roteiro.falas) ? b.roteiro.falas : []).map(String).map((f: string) => f.trim()).filter(Boolean).slice(0, 20);
-    if (!falas.length) return void res.status(400).json({ erro: "O roteiro precisa de pelo menos uma fala." });
     const pronuncia = Object.fromEntries(Object.entries(b.roteiro.pronuncia ?? {}).map(([k, v]) => [String(k), String(v)]).filter(([k, v]) => k && v));
     p.roteiro = { falas, pronuncia, pedido: String(b.roteiro.pedido ?? "").slice(0, 4000) };
   }
@@ -334,6 +330,7 @@ app.post("/api/projetos/:id/arquivos", (req, res) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, nome), Buffer.from(String(req.body?.dados ?? ""), "base64"));
   if (troca && troca !== nome) rmSync(join(dir, troca), { force: true });
+  salvarProjeto(p); // a prévia da marca e a IA leem a lista nova em src/marca.json
   res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
 });
 // ---------- Vídeos gravados pelo dono: chegam em pedaço contínuo (podem ter centenas de MB) ----------
@@ -377,6 +374,7 @@ app.delete("/api/projetos/:id/arquivos/:pasta/:nome", (req, res) => {
   // Só um nome que está na lista da pasta: nunca um caminho vindo de fora.
   const nome = arquivosDe(p.id, pasta).find((n) => n === req.params.nome);
   if (nome) rmSync(join(pastaProjeto(p.id), "public", pasta, nome), { force: true });
+  salvarProjeto(p);
   res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
 });
 
@@ -402,6 +400,7 @@ app.post("/api/projetos/:id/gerar", (req, res) => {
   const ajuste = typeof req.body?.ajuste === "string" && req.body.ajuste.trim() ? req.body.ajuste.trim().slice(0, 4000) : undefined;
   if (ajuste && pedirDepois(p.id, ajuste)) return void res.json({ ok: true });
   if (trabalhando(p.id)) return void res.status(409).json({ erro: "Já tem um trabalho em andamento." });
+  if (!p.roteiro.falas.length) return void res.status(409).json({ erro: "O vídeo ainda não tem roteiro. Conte a ideia no passo 3 e clique em Criar roteiro." });
   void gerar(p.id, ajuste);
   res.json({ ok: true });
 });
