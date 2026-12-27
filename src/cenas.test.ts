@@ -5,8 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 
 process.env.MOTION_DADOS = mkdtempSync(join(tmpdir(), "fm-cenas-"));
-const { criarProjeto, pastaProjeto } = await import("./config.js");
-const { atualizarPrevia, esperarArquivos, prepararCenas, videoFeito } = await import("./cenas.js");
+const { criarProjeto, esperarArquivos, pastaProjeto } = await import("./config.js");
+const { atualizarPrevia, prepararCenas, videoFeito } = await import("./cenas.js");
 
 test("arquivo em uso: tenta de novo e desiste em outro erro", () => {
   let vezes = 0;

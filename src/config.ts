@@ -1,5 +1,5 @@
 // Pastas e projetos de vídeo. As contas de IA ficam em contas.ts.
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,11 +41,30 @@ export function expandirCaminho(caminho: string): string {
     .replace(/^~(?=$|[\\/])/, homedir());
 }
 
+/** Tenta de novo (até 3 s, no padrão) enquanto o Windows diz que o arquivo está em uso. */
+export function esperarArquivos(fazer: () => void, tentativas = 10, pausa = 300): void {
+  for (let i = 1; ; i++) {
+    try {
+      return fazer();
+    } catch (e) {
+      const codigo = (e as NodeJS.ErrnoException).code;
+      if (i >= tentativas || (codigo !== "EPERM" && codigo !== "EBUSY" && codigo !== "EACCES")) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pausa);
+    }
+  }
+}
+
 export function gravarJson(arquivo: string, dado: unknown): void {
   mkdirSync(dirname(arquivo), { recursive: true });
   const temp = `${arquivo}.${process.pid}.tmp`;
   writeFileSync(temp, JSON.stringify(dado, null, 2) + "\n", "utf8");
-  renameSync(temp, arquivo);
+  try {
+    // A prévia ou o antivírus pode estar lendo o arquivo: no Windows a troca falha por um instante.
+    esperarArquivos(() => renameSync(temp, arquivo), 150, 20);
+  } catch (e) {
+    rmSync(temp, { force: true });
+    throw e;
+  }
 }
 /** Site do Fusemotion: login da licença e catálogo de estilos. */
 export const enderecoSite = (): string => (process.env.MOTION_LICENCAS || lerJson<{ fusemotion?: { licencas?: string } }>(join(RAIZ, "package.json")).fusemotion?.licencas || "").replace(/\/$/, "");

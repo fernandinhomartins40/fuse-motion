@@ -1,7 +1,7 @@
 // Um arquivo por cena (src/cenas/cena-N.tsx): a tela mostra cada uma enquanto a IA cria.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deExemplo, MOLDE, pastaProjeto } from "./config.js";
+import { deExemplo, esperarArquivos, MOLDE, pastaProjeto } from "./config.js";
 
 const GUARDAR = new Set(["marca.json", "narracao.json"]); // do projeto, não do molde
 const VERSOES = 3;
@@ -29,19 +29,6 @@ export const minimo = 90;
 export default () => <Rascunho n={${n}} fala={${JSON.stringify(fala)}} />;
 `;
 
-/** Tenta de novo por até 3 s enquanto o Windows diz que o arquivo está em uso. */
-export function esperarArquivos(fazer: () => void, tentativas = 10): void {
-  for (let i = 1; ; i++) {
-    try {
-      return fazer();
-    } catch (e) {
-      const codigo = (e as NodeJS.ErrnoException).code;
-      if (i >= tentativas || (codigo !== "EPERM" && codigo !== "EBUSY")) throw e;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
-    }
-  }
-}
-
 /** O vídeo já foi criado alguma vez? Não: falta a base do molde ou nenhuma cena saiu do rascunho. */
 export function videoFeito(id: string): boolean {
   const cenas = cenasDoProjeto(id);
@@ -57,7 +44,7 @@ export function atualizarPrevia(id: string): void {
   if (existsSync(join(src, "Video.tsx")) && !existsSync(join(src, "sons.ts"))) for (const n of ["sons.ts", "Video.tsx"]) cpSync(join(MOLDE, "src", n), join(src, n));
   for (const n of ["previa.tsx", "previa.html", "tsconfig.json"]) {
     const de = join(MOLDE, n), para = join(pastaProjeto(id), n);
-    if (!existsSync(para) || readFileSync(para, "utf8") !== readFileSync(de, "utf8")) cpSync(de, para);
+    if (!existsSync(para) || readFileSync(para, "utf8") !== readFileSync(de, "utf8")) esperarArquivos(() => cpSync(de, para));
   }
 }
 
