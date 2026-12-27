@@ -8,6 +8,8 @@ export interface Equipe { roteiro?: string; autor: string; revisor?: string; ima
 export interface Licenca { exigida: boolean; ativa: boolean; email?: string; licencaAte?: string; validoAte?: string; erro?: string }
 
 export interface Estado {
+  versao: string;
+  versaoNova?: { versao: string; link: string };
   oficina: "pronta" | "instalando" | "erro";
   erroOficina?: string;
   previa: string;

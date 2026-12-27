@@ -181,7 +181,7 @@ export function Contas({ estado, licenca, sair, fechar, recarregar }: { estado: 
 
             {licenca.exigida && (
               <section className="cartao bloco-conta linha-licenca">
-                <span><b>Licença</b><small>{licenca.email} · até {new Date(licenca.licencaAte ?? "").toLocaleDateString("pt-BR")}</small></span>
+                <span><b>Licença</b><small>{licenca.email} · até {new Date(licenca.licencaAte ?? "").toLocaleDateString("pt-BR")} · versão {estado.versao}</small></span>
                 <button className="contorno" onClick={sair}>Sair</button>
               </section>
             )}

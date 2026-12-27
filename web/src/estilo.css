@@ -170,6 +170,8 @@ h2.secao small { margin-left: auto; font-size: 14px; font-weight: 400; color: va
 .equipe .papel { width: 118px; font-size: 18px; font-weight: 500; }
 .equipe select { text-align: right; padding-right: 6px; }
 .aviso { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: rgba(255,107,94,.08); color: #ffb3ab; font-size: 14px; }
+.aviso.novidade { background: rgba(198,255,0,.08); color: var(--texto); }
+.aviso.novidade a { margin: 0 6px; color: var(--lima); }
 .aviso button { margin-left: 6px; border: 0; background: none; color: var(--lima); text-decoration: underline; padding: 0; }
 .pronuncia summary { cursor: pointer; color: var(--texto2); margin: 14px 0 10px; }
 .pronuncia .par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }

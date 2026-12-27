@@ -17,6 +17,7 @@ import { analisarGravados, EXTENSOES, type Gravado } from "./gravados.js";
 import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
 import { entrar, estadoLicenca, pedirAoSite, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
 import { hostLocal, origemLocal } from "./origem.js";
+import { procurarVersao, VERSAO, versaoNova } from "./versao.js";
 import { VOZ_PADRAO } from "./voz.js";
 
 const PORTA = Number(process.env.PORTA ?? 4778);
@@ -217,10 +218,13 @@ const projetoOu404 = (id: string, res: express.Response): Projeto | undefined =>
 };
 const arquivosDe = arquivosDoDono;
 
-const primeiraBusca = atualizarEstilos();
+// O aviso de versão nova espera no máximo 3 s: internet lenta não segura a abertura do app.
+const primeiraBusca = Promise.all([atualizarEstilos(), Promise.race([procurarVersao(), new Promise((ok) => setTimeout(ok, 3000))])]);
 app.get("/api/estado", async (_req, res) => {
   await primeiraBusca; // a galeria já abre com os estilos do site
   res.json({
+    versao: VERSAO,
+    versaoNova: versaoNova(),
     oficina,
     erroOficina: oficina === "erro" ? erroOficina : undefined,
     previa: `http://127.0.0.1:${PORTA_PREVIA}`,
@@ -472,7 +476,7 @@ app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(join(web, "index.html")));
 prepararOficina();
 void renovarPasse().then(atualizarPremium);
 void atualizarFontes();
-setInterval(() => (void renovarPasse().then(atualizarPremium), void atualizarEstilos(), void atualizarFontes()), 6 * 3600e3).unref();
+setInterval(() => (void procurarVersao(), void renovarPasse().then(atualizarPremium), void atualizarEstilos(), void atualizarFontes()), 6 * 3600e3).unref();
 const servidor = app.listen(PORTA, "127.0.0.1", () => console.log(`Fusemotion em http://127.0.0.1:${PORTA}`));
 const sair = () => {
   cancelarLogin();

@@ -146,6 +146,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
               <button className="lima" disabled={!nome.trim()}>Novo vídeo <ArrowRight size={22} /></button>
             </form>
             {erro && <p className="erro" role="alert">{erro}</p>}
+            {estado.versaoNova && <p className="aviso novidade" role="status">Saiu a versão {estado.versaoNova.versao}. <a href={estado.versaoNova.link} target="_blank" rel="noreferrer">Baixar</a> Feche o app antes de instalar: seus vídeos continuam aqui.</p>}
             {!estado.contas.some((c) => c.logado) && <p className="aviso">Nenhuma IA conectada. <button onClick={() => setContas(true)}>Entrar no Claude ou no ChatGPT</button></p>}
             {/* Vídeos agrupados por cliente: quem faz vídeo para vários clientes acha cada um no seu grupo. */}
             {[...estado.marcas.map((m) => ({ m, lista: estado.projetos.filter((p) => p.marcaId === m.id) })), { m: undefined, lista: estado.projetos.filter((p) => !estado.marcas.some((m) => m.id === p.marcaId)) }]
