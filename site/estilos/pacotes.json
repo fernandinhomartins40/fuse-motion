@@ -16,5 +16,47 @@
     "nome": "Viral",
     "preco": 67,
     "resumo": "Ritmo de Reels e TikTok, feito para reter e vender."
+  },
+  {
+    "id": "em-alta",
+    "nome": "Em alta",
+    "preco": 67,
+    "resumo": "Os visuais mais pedidos do momento: vidro, inflável, holográfico e pelúcia."
+  },
+  {
+    "id": "ia",
+    "nome": "Tecnologia e IA",
+    "preco": 67,
+    "resumo": "Conversa com IA, holograma, chip e painéis para quem vende tecnologia."
+  },
+  {
+    "id": "social",
+    "nome": "Redes sociais",
+    "preco": 67,
+    "resumo": "Feed, story, live e podcast: formatos que prendem até o fim."
+  },
+  {
+    "id": "vendas",
+    "nome": "Vendas",
+    "preco": 67,
+    "resumo": "Comida, imóvel, loja, oferta e clínica com cenas prontas para vender."
+  },
+  {
+    "id": "esporte",
+    "nome": "Esporte e games",
+    "preco": 67,
+    "resumo": "Placar, treino, grafite e jogo com energia do começo ao fim."
+  },
+  {
+    "id": "datas",
+    "nome": "Datas e festas",
+    "preco": 67,
+    "resumo": "Natal, Ano Novo, Carnaval, Black Friday e as festas do ano inteiro."
+  },
+  {
+    "id": "mundos",
+    "nome": "Mundos",
+    "preco": 67,
+    "resumo": "Cenários completos: do fundo do mar ao espaço, da onda japonesa ao deserto."
   }
 ]

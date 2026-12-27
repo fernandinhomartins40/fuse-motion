@@ -11,6 +11,7 @@ const lerFavoritos = (): string[] => JSON.parse(localStorage.getItem("fusemotion
 export function PassoEstilo({ estado, projeto, mudar, proximo, recarregar }: { estado: Estado; projeto: Projeto; mudar: (p: Partial<Projeto>) => void; proximo: () => void; recarregar: () => void }) {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState("todos");
+  const [doPacote, setDoPacote] = useState(""); // dentro de Premium: vazio mostra todos os pacotes
   const [favoritos, setFavoritos] = useState(lerFavoritos);
   const [sobre, setSobre] = useState<string>();
   const [semVideo, setSemVideo] = useState<string>();
@@ -27,7 +28,7 @@ export function PassoEstilo({ estado, projeto, mudar, proximo, recarregar }: { e
   const termo = busca.trim().toLowerCase();
   const lista = estado.estilos.filter(
     (e) =>
-      (filtro === "todos" || (filtro === "favoritos" ? favoritos.includes(e.id) : filtro === "premium" ? !!e.pacote : e.categoria === filtro)) &&
+      (filtro === "todos" || (filtro === "favoritos" ? favoritos.includes(e.id) : filtro === "premium" ? !!e.pacote && (!doPacote || e.pacote === doPacote) : e.categoria === filtro)) &&
       (!termo || `${e.nome} ${e.resumo}`.toLowerCase().includes(termo)),
   );
   const favoritar = (id: string) => {
@@ -51,6 +52,13 @@ export function PassoEstilo({ estado, projeto, mudar, proximo, recarregar }: { e
               <button key={id} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{nome}</button>
             ))}
           </div>
+          {filtro === "premium" && (
+            <div className="filtros pacotes" role="group" aria-label="Filtrar pacotes">
+              {[{ id: "", nome: "Todos os pacotes" }, ...estado.pacotes].map((p) => (
+                <button key={p.id} aria-pressed={doPacote === p.id} onClick={() => setDoPacote(p.id)}>{p.nome}</button>
+              ))}
+            </div>
+          )}
           <div className="grade-estilos" role="radiogroup" aria-label="Estilos">
             {lista.map((e) => {
               const sel = e.id === atual.id;

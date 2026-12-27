@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 const raiz = fileURLToPath(new URL('..', import.meta.url));
 const ts = createRequire((process.env.OFICINA ?? raiz + 'oficina') + '/package.json')('typescript'); // o da raiz (7) não tem a API de análise
 const ler = (a) => readFileSync(raiz + a, 'utf8');
-const ARQUIVOS = ['abstrato', 'cinema', 'ilustracao', 'luxo', 'produto', 'retro', 'tipografia', 'tres', 'viral'];
+const ARQUIVOS = ['abstrato', 'cinema', 'ilustracao', 'luxo', 'produto', 'retro', 'tipografia', 'tres', 'viral', 'novos1', 'novos2', 'alta', 'ia', 'social', 'vendas', 'esporte', 'datas', 'mundos'];
 // Nome usado no texto: "...Inter" conta, "x.Inter" não. Na dúvida sobra uma importação, nunca falta.
 const usa = (texto, nome) => new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${nome}(?![\\w$])`).test(texto);
 

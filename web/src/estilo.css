@@ -101,6 +101,9 @@ h2.secao small { margin-left: auto; font-size: 14px; font-weight: 400; color: va
 .filtros { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 24px 0 26px; padding: 4px; border: 1px solid var(--borda); border-radius: 12px; }
 .filtros button { height: 42px; padding: 0 18px; border: 0; border-radius: 9px; background: transparent; font-size: 17px; }
 .filtros button[aria-pressed="true"] { background: var(--lima); color: var(--lima-escuro); font-weight: 700; }
+.filtros.pacotes { display: flex; margin: -14px 0 26px; padding: 0; border: 0; }
+.filtros.pacotes button { height: 36px; padding: 0 14px; border: 1px solid var(--borda); font-size: 15px; }
+.filtros.pacotes button[aria-pressed="true"] { background: transparent; border-color: var(--lima); color: var(--lima); }
 .grade-estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; }
 .estilo { position: relative; }
 .estilo > button.escolher { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }

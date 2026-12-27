@@ -10,11 +10,11 @@ export const L = '#C6FF00', K = '#070809', W = '#F6F7F2', G = '#1A1C20';
 export type Cena = React.FC<{ f: number }>;
 
 const espera = delayRender('fontes');
-Promise.all(
-  ([['Anton', 'Anton-Regular.ttf', {}], ['JetBrains Mono', 'JetBrainsMono.ttf', { weight: '100 800' }], ['Inter', 'Inter.ttf', { weight: '100 900' }]] as [string, string, FontFaceDescriptors][]).map(
+// O nome da marca é uma máscara de imagem: sem esperar por ela, um quadro pode sair sem o nome.
+const nome = new Image(); nome.src = staticFile('nome.png');
+Promise.all([nome.decode() as Promise<unknown>, ...([['Anton', 'Anton-Regular.ttf', {}], ['JetBrains Mono', 'JetBrainsMono.ttf', { weight: '100 800' }], ['Inter', 'Inter.ttf', { weight: '100 900' }]] as [string, string, FontFaceDescriptors][]).map(
     ([n, a, d]) => new FontFace(n, `url(${staticFile(a)})`, d).load().then((x) => document.fonts.add(x)),
-  ),
-).then(() => continueRender(espera), (e) => cancelRender(e));
+  )]).then(() => continueRender(espera), (e) => cancelRender(e));
 
 export const sai = Easing.bezier(0.16, 1, 0.3, 1), vaivem = Easing.bezier(0.76, 0, 0.24, 1);
 /** Valor de `de` a `ate` entre os quadros a e b, sem passar do limite. */

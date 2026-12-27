@@ -504,6 +504,216 @@
     "direcao": "Visual: a mesma palavra empilhada de nove a onze vezes em Anton, cheia no centro e em contorno fino nas outras, perdendo força até as bordas; fundo escuro ou na cor principal. Movimento: as cópias seguem a do centro com atraso, criando uma onda lateral, e abrem em leque na entrada; a palavra muda do centro para fora. Transições: as cópias se juntam em uma linha e reabrem com outra cor. Evite: palavra larga demais que corte na borda, contorno grosso e mudar todas as cópias juntas."
   },
   {
+    "id": "marca-texto",
+    "nome": "Marca-texto",
+    "categoria": "tipografia",
+    "resumo": "Página de livro em que as palavras certas ganham caneta fluorescente.",
+    "direcao": "Visual: página de papel claro com um parágrafo curto em Inter médio, levemente inclinada, rótulo pequeno em fonte de máquina no alto e palavras-chave marcadas com caneta na cor do cliente. Movimento: a câmera aproxima devagar da frase; a marcação corre da esquerda para a direita em 10 a 14 quadros quando a fala chega na palavra. Transições: a câmera desliza até o próximo trecho marcado, sem corte. Fecho: a cor da marcação toma a tela inteira com a logo escura. Evite: marcar mais de duas palavras por vez e usar parágrafo longo."
+  },
+  {
+    "id": "letras-recortadas",
+    "nome": "Letras recortadas",
+    "categoria": "tipografia",
+    "resumo": "Cada letra saiu de uma revista diferente e foi colada no papel.",
+    "direcao": "Visual: fundo de papel com textura; cada letra é um recorte próprio, com fundo, cor, tamanho e giro diferentes, borda irregular e sombra curta. Movimento: animação em passos de 3 quadros; as letras caem uma a uma com giro e tremem de leve depois de coladas. Transições: os recortes voam para fora e outros caem no lugar. Fecho: logo colada em um recorte maior, com o site em tirinha de papel. Evite: alinhar as letras certinho e repetir o mesmo fundo em letras vizinhas."
+  },
+  {
+    "id": "maquina-de-escrever",
+    "nome": "Máquina de escrever",
+    "categoria": "tipografia",
+    "resumo": "Tipos batidos no papel, com carro que volta a cada linha.",
+    "direcao": "Visual: folha de papel amarelado com texto em fonte de máquina, tinta falhada e letras fora de linha por poucos pixels; cor do cliente só nos destaques, como fita vermelha. Movimento: cada letra aparece em 1 quadro com pequena pancada na folha; o carro anda junto e volta no fim da linha. Transições: a folha sobe pelo rolo e a próxima linha começa. Fecho: logo batida como carimbo no pé da folha. Evite: digitar texto longo demais para a fala e letras perfeitamente alinhadas."
+  },
+  {
+    "id": "letras-elasticas",
+    "nome": "Letras esticadas",
+    "categoria": "tipografia",
+    "resumo": "Palavras que esticam e espremem para ocupar a tela toda.",
+    "direcao": "Visual: duas linhas de letras muito pesadas ocupando a tela inteira, em duas cores fortes e chapadas. Movimento: uma linha cresce na vertical enquanto a outra encolhe, com freada elástica, sempre somando a altura da tela; cada letra tem um pequeno atraso. Transições: troca de cor de fundo no instante em que as linhas trocam de tamanho. Fecho: a cor principal ocupa tudo e a logo entra com mola. Evite: deformar a ponto de não ler e usar mais de três palavras."
+  },
+  {
+    "id": "letra-extrudada",
+    "nome": "Letra com volume",
+    "categoria": "tipografia",
+    "resumo": "Letras com lateral funda, como placa de loja em 3D.",
+    "direcao": "Visual: letras cheias com muitas camadas deslocadas formando a lateral, em tom escuro da cor da frente, sobre fundo chapado vivo. Movimento: o volume cresce da letra plana até o fundo, muda de direção na batida e balança de leve. Transições: a lateral cresce até cobrir a tela. Fecho: logo com o mesmo volume. Evite: misturar direções de luz e usar degradê na frente das letras."
+  },
+  {
+    "id": "chuva-de-letras",
+    "nome": "Chuva de letras",
+    "categoria": "tipografia",
+    "resumo": "Letras que caem do alto, quicam e se arrumam em palavras.",
+    "direcao": "Visual: fundo claro ou da cor do cliente, letras grandes e arredondadas em poucas cores. Movimento: as letras caem com gravidade, quicam uma vez, giram e assentam no lugar; na saída o chão abre e elas despencam. Transições: a queda de umas dá lugar às próximas. Fecho: a logo cai por último e faz o resto pular. Evite: letras demais na tela e queda lenta."
+  },
+  {
+    "id": "carimbo",
+    "nome": "Carimbo",
+    "categoria": "tipografia",
+    "resumo": "Palavra batida com força no papel, com tinta falhada.",
+    "direcao": "Visual: papel cru com textura; palavras em caixa alta dentro de moldura de carimbo, tinta de uma cor só e falhas irregulares. Movimento: o carimbo desce grande e bate em 4 quadros; a tela treme e a tinta aparece inteira na batida. Transições: outro carimbo bate por cima com giro diferente. Fecho: logo carimbada no centro com o site embaixo. Evite: tinta sem falha e mais de duas batidas seguidas sem pausa."
+  },
+  {
+    "id": "buscador",
+    "nome": "Campo de busca",
+    "categoria": "produto",
+    "resumo": "A pergunta digitada na busca e a sua marca como resposta.",
+    "direcao": "Visual: barra de busca arredondada em fundo claro, sugestões abaixo e cartões de resultado limpos; não imite marca de buscador real. Movimento: a pergunta é digitada letra por letra, as sugestões descem em cascata e o cursor escolhe a melhor. Transições: a barra sobe e os resultados entram de baixo. Fecho: a logo surge como o primeiro resultado e cresce. Evite: logotipo de empresa real e texto miúdo."
+  },
+  {
+    "id": "widgets",
+    "nome": "Widgets",
+    "categoria": "produto",
+    "resumo": "Painéis de celular que se montam e se atualizam sozinhos.",
+    "direcao": "Visual: grade de cartões bem arredondados de tamanhos diferentes sobre degradê suave, com número, data, gráfico, som e a mensagem no maior. Movimento: os cartões entram com mola e atraso de 3 quadros; anéis, barras e números continuam vivos. Transições: um cartão troca de conteúdo virando para cima. Fecho: os cartões se juntam e viram a logo. Evite: cartões do mesmo tamanho e dados sem relação com o negócio."
+  },
+  {
+    "id": "pilha-de-cartoes",
+    "nome": "Pilha de cartões",
+    "categoria": "produto",
+    "resumo": "Um baralho de ideias em que a carta de cima sempre surpreende.",
+    "direcao": "Visual: pilha de cartões grandes e coloridos no centro, cada um com uma palavra e um desenho simples. Movimento: a carta de cima é jogada para o lado com giro e a de trás avança com mola. Transições: cada carta que sai é a troca de cena. Fecho: a última carta é branca, com a logo. Evite: muito texto na carta e cartas da mesma cor em sequência."
+  },
+  {
+    "id": "mapa-de-rota",
+    "nome": "Mapa de rota",
+    "categoria": "produto",
+    "resumo": "A rota se desenha no mapa e cada parada conta um passo.",
+    "direcao": "Visual: mapa plano inclinado, com quadras, parque e rio em cores claras, rota grossa e alfinetes com etiqueta. Movimento: a rota corre no mapa e a câmera acompanha; cada alfinete cai com mola quando a linha chega. Transições: a câmera segue para a próxima parada, sem corte. Fecho: um círculo da cor do cliente cresce a partir da última parada e mostra a logo. Evite: nome de rua falso em destaque e mais de cinco paradas."
+  },
+  {
+    "id": "corrida-de-barras",
+    "nome": "Corrida de barras",
+    "categoria": "produto",
+    "resumo": "Gráfico em que a sua barra ultrapassa todas as outras.",
+    "direcao": "Visual: fundo escuro, título curto e barras horizontais em cinza com só a do cliente em cor viva, valor na ponta. Movimento: as barras crescem ao mesmo tempo e trocam de posição com deslize suave; os números contam. Transições: a barra vencedora cresce até virar o fundo. Fecho: logo sobre a cor da barra vencedora. Evite: dado inventado: use número real do cliente ou uma comparação sem número."
+  },
+  {
+    "id": "notas-adesivas",
+    "nome": "Notas adesivas",
+    "categoria": "produto",
+    "resumo": "Mural de cortiça cheio de ideias coladas em papel colorido.",
+    "direcao": "Visual: mural de cortiça com notas de várias cores, dobra na ponta de baixo e sombra curta; palavras grandes nas notas da frente. Movimento: as notas são coladas com pancada leve e a ponta balança depois. Transições: uma leva de notas cai e outra é colada. Fecho: uma nota grande e clara com a logo. Evite: notas todas retas e mais de uma ideia por nota."
+  },
+  {
+    "id": "relevo-sonoro",
+    "nome": "Relevo sonoro",
+    "categoria": "abstrato",
+    "resumo": "Linhas de som empilhadas que formam uma montanha viva.",
+    "direcao": "Visual: fundo preto com cerca de 34 linhas brancas finas empilhadas, altas no centro e retas nas pontas, cada uma tapando a de trás; uma ou outra na cor do cliente. Movimento: as linhas se desenham de cima para baixo e depois ondulam com a voz. Transições: as linhas ficam retas e sobem de novo com outra forma. Fecho: linhas quase apagadas atrás da logo. Evite: encher de cor e cobrir o relevo com texto."
+  },
+  {
+    "id": "vitral",
+    "nome": "Vitral",
+    "categoria": "abstrato",
+    "resumo": "Cacos de vidro colorido acesos por uma luz que passeia.",
+    "direcao": "Visual: mosaico de polígonos em cores de vidro com contorno preto grosso e uma luz que ilumina por trás; letras brancas com o mesmo contorno. Movimento: os cacos acendem a partir da luz, que caminha pela tela o tempo todo. Transições: os cacos trocam de cor em onda. Fecho: os cacos escurecem e a logo acende na cor clara. Evite: contorno fino e cacos pequenos demais."
+  },
+  {
+    "id": "campo-de-setas",
+    "nome": "Campo de setas",
+    "categoria": "abstrato",
+    "resumo": "Dezenas de setas que apontam para o que importa.",
+    "direcao": "Visual: fundo claro com grade de setas pretas e um ponto na cor do cliente; as mais próximas dele crescem e mudam de cor. Movimento: o ponto passeia e todas as setas giram para segui-lo, em tempo real. Transições: as setas viram juntas para o mesmo lado e puxam a próxima cena. Fecho: todas apontam para a logo. Evite: setas coloridas demais e ponto parado."
+  },
+  {
+    "id": "fitas-fluidas",
+    "nome": "Fitas fluidas",
+    "categoria": "abstrato",
+    "resumo": "Faixas de cor que correm como fita e enchem a tela.",
+    "direcao": "Visual: faixas largas e onduladas lado a lado, em cores vivas, com brilho fino em cima e sombra embaixo. Movimento: as faixas atravessam a tela uma atrás da outra e seguem ondulando. Transições: as faixas saem em lados alternados e abrem a próxima cena. Fecho: fundo claro com a logo em uma das cores. Evite: faixas finas e cores sem contraste com o texto."
+  },
+  {
+    "id": "orbitas",
+    "nome": "Órbitas",
+    "categoria": "abstrato",
+    "resumo": "A mensagem no centro e tudo girando em volta dela.",
+    "direcao": "Visual: fundo azul-noite com estrelas, anéis finos inclinados e bolinhas coloridas com rastro; texto branco no centro. Movimento: cada bolinha gira em velocidade própria e os anéis se desenham na entrada; a câmera aproxima devagar. Transições: a câmera entra em uma das bolinhas. Fecho: os anéis se abrem e deixam a logo no centro. Evite: bolinhas passando na frente do texto."
+  },
+  {
+    "id": "janelas-95",
+    "nome": "Janelas 95",
+    "categoria": "retro",
+    "resumo": "Área de trabalho dos anos 90 com janelas, avisos e barra cinza.",
+    "direcao": "Visual: fundo verde-azulado chapado, janelas cinza com relevo duro e barra azul, ícones quadrados e barra de baixo; não use marca real. Movimento: tudo em passos secos: a janela abre, a barra de progresso enche, o aviso se multiplica e a seta clica. Transições: uma janela abre por cima da outra. Fecho: janela grande e branca com a logo. Evite: animação macia, cantos redondos e sombra desfocada."
+  },
+  {
+    "id": "fliperama",
+    "nome": "Fliperama",
+    "categoria": "retro",
+    "resumo": "Nave, invasores e pontuação na tela de um fliperama.",
+    "direcao": "Visual: fundo preto com estrelas, invasores e nave desenhados em blocos, placar no alto e linhas de tela antiga; desenhos próprios, sem personagem conhecido. Movimento: a nave atira, os invasores estouram em blocos e o placar sobe, tudo em passos de 3 quadros. Transições: a fase acaba e a próxima entra por cima. Fecho: a logo se monta bloco por bloco, com o convite piscando. Evite: curvas lisas e mais de quatro cores fortes."
+  },
+  {
+    "id": "fita-cassete",
+    "nome": "Fita cassete",
+    "categoria": "retro",
+    "resumo": "Fita dos anos 80 com lado A, lado B e faixas quentes.",
+    "direcao": "Visual: fundo mostarda com faixas diagonais em laranja, vermelho e vinho; fita grande no centro com rótulo escrito e carretéis à mostra. Movimento: os carretéis giram, o rolo passa de um lado para o outro e a fita vira para mostrar o lado B. Transições: a fita vira e o título troca junto. Fecho: a fita desce e ficam as faixas com a logo. Evite: cores frias e rótulo com texto pequeno."
+  },
+  {
+    "id": "polaroid",
+    "nome": "Foto instantânea",
+    "categoria": "retro",
+    "resumo": "Fotos jogadas na mesa que se revelam aos poucos.",
+    "direcao": "Visual: mesa de madeira clara com fotos de moldura branca, legenda escrita embaixo e sombras macias; use as imagens do cliente quando houver. Movimento: as fotos caem com giro, um clarão marca cada clique e a imagem se revela do escuro para a cor. Transições: outra foto cai por cima. Fecho: a última moldura traz a logo. Evite: foto sem legenda e todas no mesmo ângulo."
+  },
+  {
+    "id": "teletexto",
+    "nome": "Teletexto",
+    "categoria": "retro",
+    "resumo": "Página de TV antiga, em blocos e cores puras.",
+    "direcao": "Visual: fundo preto, letras feitas de blocos, só cores puras de TV antiga, cabeçalho com página e hora e lista com pontinhos. Movimento: os blocos preenchem linha por linha e o número da página roda até parar. Transições: troca de página com o número correndo. Fecho: página final com a logo em amarelo. Evite: degradê, sombra e meia-tinta."
+  },
+  {
+    "id": "aquarela",
+    "nome": "Aquarela",
+    "categoria": "ilustracao",
+    "resumo": "Manchas de tinta que se espalham no papel molhado.",
+    "direcao": "Visual: papel branco com textura e manchas transparentes que se misturam nas cores do cliente; texto em itálico pesado e escuro. Movimento: as manchas crescem devagar com borda irregular, pingos caem e o texto aparece como tinta sendo absorvida. Transições: as cores escorrem umas para as outras e mudam de tom. Fecho: as manchas recuam e deixam o papel limpo com a logo. Evite: cor chapada, borda reta e fundo escuro."
+  },
+  {
+    "id": "bordado",
+    "nome": "Ponto cruz",
+    "categoria": "ilustracao",
+    "resumo": "Letras bordadas ponto a ponto, com agulha e linha.",
+    "direcao": "Visual: tecido cru com trama à vista, letras feitas de pontos em xis e barrado florido em cima e embaixo. Movimento: a agulha anda e os pontos surgem linha por linha; o barrado cresce das pontas. Transições: a linha é puxada e o próximo bordado começa com outra cor. Fecho: logo bordada em pontos, com o nome embaixo. Evite: letras lisas e mais de quatro cores de linha."
+  },
+  {
+    "id": "cordel",
+    "nome": "Cordel",
+    "categoria": "ilustracao",
+    "resumo": "Xilogravura do sertão com sol, mandacaru e muita personalidade.",
+    "direcao": "Visual: uma cor quente de papel e desenho todo em preto, traço de madeira entalhada, sol com rosto, chão rachado e plantas do sertão; moldura dupla no fim. Movimento: passos de 3 quadros; o sol gira, o bicho atravessa a cena e o traço treme de leve. Transições: o papel muda de cor de uma vez. Fecho: moldura entalhada com a logo no centro. Evite: degradê, linha fina e lisa e caricatura do povo nordestino."
+  },
+  {
+    "id": "recortes-organicos",
+    "nome": "Recortes orgânicos",
+    "categoria": "ilustracao",
+    "resumo": "Formas de papel colorido, soltas e alegres, em blocos de cor.",
+    "direcao": "Visual: blocos de cor chapada com folhas e formas soltas recortadas a tesoura; palavras em tiras pretas irregulares. Movimento: os blocos abrem como cortina, as formas nascem com mola e giram devagar em passos. Transições: os blocos trocam de cor em sequência. Fecho: os blocos fecham e sobra o papel com a logo. Evite: formas geométricas perfeitas e sombra pesada."
+  },
+  {
+    "id": "cubo-de-texto",
+    "nome": "Cubo de palavras",
+    "categoria": "3d",
+    "resumo": "Um cubo gigante que gira e mostra uma palavra em cada lado.",
+    "direcao": "Visual: cubo grande de cantos retos, cada face em uma cor chapada com uma palavra, sobre fundo escuro com sombra no chão. Movimento: o cubo gira 90 graus por palavra, com aceleração e freada, e a câmera balança pouco. Transições: cada giro é a troca de cena. Fecho: a câmera entra no cubo e a cor da face vira o fundo da logo. Evite: girar sem parar e palavra que não cabe na face."
+  },
+  {
+    "id": "blocos-de-montar",
+    "nome": "Blocos de montar",
+    "categoria": "3d",
+    "resumo": "Peças de encaixe que constroem a mensagem do chão ao alto.",
+    "direcao": "Visual: céu claro, base verde e peças coloridas com pinos e brilho de plástico, uma letra por peça; sem marca de brinquedo. Movimento: as peças caem de cima, encaixam com pequeno quique e a torre sobe. Transições: a torre desmonta para os lados e outra começa. Fecho: a logo é montada com pecinhas. Evite: peças flutuando sem apoio e cores apagadas."
+  },
+  {
+    "id": "piscina-de-bolas",
+    "nome": "Piscina de bolas",
+    "categoria": "3d",
+    "resumo": "Bolas brilhantes que caem, enchem a tela e pulam.",
+    "direcao": "Visual: fundo em degradê claro, muitas bolas lisas em cinco cores com brilho e sombra entre elas; palavra grande no alto. Movimento: as bolas caem em chuva, assentam embaixo e pulam na batida. Transições: o nível de bolas sobe ou desce. Fecho: as bolas descem e a logo fica livre. Evite: bolas na frente da palavra depois de assentar."
+  },
+  {
     "id": "ouro-liquido",
     "pacote": "luxo",
     "nome": "Ouro líquido",
@@ -670,5 +880,495 @@
     "nome": "Carrossel 3D",
     "categoria": "3d",
     "resumo": "Cartões girando em roda 3D, cada um com uma palavra ou tela."
+  },
+  {
+    "id": "vidro-liquido",
+    "pacote": "em-alta",
+    "nome": "Vidro líquido",
+    "categoria": "produto",
+    "resumo": "Cápsulas de vidro que se dividem, se juntam e ampliam o fundo."
+  },
+  {
+    "id": "inflavel",
+    "pacote": "em-alta",
+    "nome": "Inflável",
+    "categoria": "tipografia",
+    "resumo": "Letras de balão que enchem de ar até ficarem gordinhas."
+  },
+  {
+    "id": "holografico",
+    "pacote": "em-alta",
+    "nome": "Holográfico",
+    "categoria": "produto",
+    "resumo": "Cartão com brilho de arco-íris que muda conforme gira."
+  },
+  {
+    "id": "pelucia",
+    "pacote": "em-alta",
+    "nome": "Pelúcia",
+    "categoria": "tipografia",
+    "resumo": "Letras peludas com olhinhos curiosos."
+  },
+  {
+    "id": "gradiente-granulado",
+    "pacote": "em-alta",
+    "nome": "Gradiente granulado",
+    "categoria": "abstrato",
+    "resumo": "Luzes de cor com grão de filme e tipografia de revista."
+  },
+  {
+    "id": "visao-termica",
+    "pacote": "em-alta",
+    "nome": "Visão térmica",
+    "categoria": "abstrato",
+    "resumo": "Tudo visto por calor: do roxo frio ao branco quente."
+  },
+  {
+    "id": "prisma",
+    "pacote": "em-alta",
+    "nome": "Prisma",
+    "categoria": "abstrato",
+    "resumo": "A luz atravessa o vidro e se abre em todas as cores."
+  },
+  {
+    "id": "diario-recortado",
+    "pacote": "em-alta",
+    "nome": "Diário recortado",
+    "categoria": "ilustracao",
+    "resumo": "Colagem de papel rasgado, fita e flores, como diário criativo."
+  },
+  {
+    "id": "bolha-iridescente",
+    "pacote": "em-alta",
+    "nome": "Bolha iridescente",
+    "categoria": "3d",
+    "resumo": "Bolha macia com brilho de madrepérola que não para de mudar."
+  },
+  {
+    "id": "zoom-infinito",
+    "pacote": "em-alta",
+    "nome": "Zoom infinito",
+    "categoria": "ilustracao",
+    "resumo": "Uma cena dentro da outra, sem fim, num mergulho só."
+  },
+  {
+    "id": "conversa-com-ia",
+    "pacote": "ia",
+    "nome": "Conversa com IA",
+    "categoria": "produto",
+    "resumo": "O pedido é digitado e a resposta aparece pronta na tela."
+  },
+  {
+    "id": "orbe-de-voz",
+    "pacote": "ia",
+    "nome": "Orbe de voz",
+    "categoria": "abstrato",
+    "resumo": "Esfera de luz que pulsa com a voz de quem fala."
+  },
+  {
+    "id": "rede-neural",
+    "pacote": "ia",
+    "nome": "Rede neural",
+    "categoria": "abstrato",
+    "resumo": "Pontos ligados por impulsos de luz, como um cérebro digital."
+  },
+  {
+    "id": "chip",
+    "pacote": "ia",
+    "nome": "Chip",
+    "categoria": "3d",
+    "resumo": "A mensagem gravada no processador, com energia nas trilhas."
+  },
+  {
+    "id": "interface-espacial",
+    "pacote": "ia",
+    "nome": "Interface espacial",
+    "categoria": "produto",
+    "resumo": "Painéis de vidro que flutuam em volta da paisagem."
+  },
+  {
+    "id": "holograma",
+    "pacote": "ia",
+    "nome": "Holograma",
+    "categoria": "3d",
+    "resumo": "Projeção azul que gira no ar, com falhas de sinal."
+  },
+  {
+    "id": "nodos-de-automacao",
+    "pacote": "ia",
+    "nome": "Automação em blocos",
+    "categoria": "produto",
+    "resumo": "Etapas ligadas por fios que trabalham sozinhas."
+  },
+  {
+    "id": "chuva-digital",
+    "pacote": "ia",
+    "nome": "Chuva digital",
+    "categoria": "tipografia",
+    "resumo": "Caracteres que caem e se juntam para formar a palavra."
+  },
+  {
+    "id": "fio-luminoso",
+    "pacote": "ia",
+    "nome": "Fio luminoso",
+    "categoria": "produto",
+    "resumo": "Uma linha de luz percorre a tela e acende cada etapa."
+  },
+  {
+    "id": "malha-para-solido",
+    "pacote": "ia",
+    "nome": "Da malha ao sólido",
+    "categoria": "3d",
+    "resumo": "Do rascunho em linhas ao objeto pronto, numa varredura."
+  },
+  {
+    "id": "feed-rolando",
+    "pacote": "social",
+    "nome": "Feed rolando",
+    "categoria": "produto",
+    "resumo": "O dedo rola o feed e para no seu post."
+  },
+  {
+    "id": "story-com-enquete",
+    "pacote": "social",
+    "nome": "Story com enquete",
+    "categoria": "produto",
+    "resumo": "Story com pergunta, dedo na tela e resultado na hora."
+  },
+  {
+    "id": "podcast",
+    "pacote": "social",
+    "nome": "Corte de podcast",
+    "categoria": "ilustracao",
+    "resumo": "Apresentador com fone, microfone e legenda que pula na fala."
+  },
+  {
+    "id": "live-com-comentarios",
+    "pacote": "social",
+    "nome": "Live com comentários",
+    "categoria": "produto",
+    "resumo": "Transmissão ao vivo com comentários e corações subindo."
+  },
+  {
+    "id": "player-de-musica",
+    "pacote": "social",
+    "nome": "Player de música",
+    "categoria": "produto",
+    "resumo": "Sua mensagem como o som do momento, com capa e letra."
+  },
+  {
+    "id": "camera-do-celular",
+    "pacote": "social",
+    "nome": "Câmera do celular",
+    "categoria": "produto",
+    "resumo": "A cena gravada ao vivo, com foco, grade e botão vermelho."
+  },
+  {
+    "id": "chuva-de-curtidas",
+    "pacote": "social",
+    "nome": "Chuva de curtidas",
+    "categoria": "3d",
+    "resumo": "Coração gigante em 3D que estoura em milhares de curtidas."
+  },
+  {
+    "id": "mito-ou-verdade",
+    "pacote": "social",
+    "nome": "Mito ou verdade",
+    "categoria": "produto",
+    "resumo": "Cartão que vira e revela a resposta certa."
+  },
+  {
+    "id": "tela-dividida",
+    "pacote": "social",
+    "nome": "Tela dividida",
+    "categoria": "produto",
+    "resumo": "Mensagem em cima e joguinho embaixo, para ninguém passar."
+  },
+  {
+    "id": "comentario-respondido",
+    "pacote": "social",
+    "nome": "Comentário respondido",
+    "categoria": "produto",
+    "resumo": "A dúvida do cliente vira a abertura do vídeo."
+  },
+  {
+    "id": "hamburguer-explodido",
+    "pacote": "vendas",
+    "nome": "Lanche em camadas",
+    "categoria": "ilustracao",
+    "resumo": "O lanche se abre no ar e mostra cada ingrediente."
+  },
+  {
+    "id": "cafe-fumegante",
+    "pacote": "vendas",
+    "nome": "Café fumegante",
+    "categoria": "ilustracao",
+    "resumo": "A xícara enche, a fumaça sobe e forma a mensagem."
+  },
+  {
+    "id": "imovel-isometrico",
+    "pacote": "vendas",
+    "nome": "Imóvel isométrico",
+    "categoria": "3d",
+    "resumo": "A casa se monta bloco a bloco, do terreno ao telhado."
+  },
+  {
+    "id": "vitrine",
+    "pacote": "vendas",
+    "nome": "Vitrine",
+    "categoria": "ilustracao",
+    "resumo": "Loja de rua com letreiro aceso e portas que se abrem."
+  },
+  {
+    "id": "etiqueta-de-preco",
+    "pacote": "vendas",
+    "nome": "Etiqueta de preço",
+    "categoria": "produto",
+    "resumo": "Etiqueta pendurada que balança, vira e mostra a oferta."
+  },
+  {
+    "id": "cupom-recortado",
+    "pacote": "vendas",
+    "nome": "Cupom recortado",
+    "categoria": "produto",
+    "resumo": "Cupom com picote que a tesoura corta na hora."
+  },
+  {
+    "id": "caixa-surpresa",
+    "pacote": "vendas",
+    "nome": "Caixa surpresa",
+    "categoria": "ilustracao",
+    "resumo": "O presente treme, abre e a mensagem salta para fora."
+  },
+  {
+    "id": "produto-no-palco",
+    "pacote": "vendas",
+    "nome": "Produto no palco",
+    "categoria": "3d",
+    "resumo": "Seu produto em 3D no pedestal, girando para a câmera."
+  },
+  {
+    "id": "velocimetro",
+    "pacote": "vendas",
+    "nome": "Velocímetro",
+    "categoria": "produto",
+    "resumo": "O ponteiro dispara até o vermelho e a tela vibra."
+  },
+  {
+    "id": "batimento",
+    "pacote": "vendas",
+    "nome": "Batimento",
+    "categoria": "ilustracao",
+    "resumo": "Coração que pulsa e linha de batimentos que se desenha."
+  },
+  {
+    "id": "placar-ao-vivo",
+    "pacote": "esporte",
+    "nome": "Placar ao vivo",
+    "categoria": "ilustracao",
+    "resumo": "Estádio cheio, bola rolando e placar que vira no gol."
+  },
+  {
+    "id": "campo-tatico",
+    "pacote": "esporte",
+    "nome": "Campo tático",
+    "categoria": "ilustracao",
+    "resumo": "A jogada desenhada a giz na lousa do treinador."
+  },
+  {
+    "id": "cartinha-de-craque",
+    "pacote": "esporte",
+    "nome": "Cartinha de craque",
+    "categoria": "produto",
+    "resumo": "Carta dourada que gira e revela as notas do craque."
+  },
+  {
+    "id": "treino-intenso",
+    "pacote": "esporte",
+    "nome": "Treino intenso",
+    "categoria": "ilustracao",
+    "resumo": "Contagem gigante, cronômetro e exercício sem descanso."
+  },
+  {
+    "id": "grafite",
+    "pacote": "esporte",
+    "nome": "Grafite",
+    "categoria": "ilustracao",
+    "resumo": "Spray no muro, letra gorda, tinta escorrendo."
+  },
+  {
+    "id": "papel-rasgado",
+    "pacote": "esporte",
+    "nome": "Papel rasgado",
+    "categoria": "tipografia",
+    "resumo": "A tela rasga ao meio e revela a próxima mensagem."
+  },
+  {
+    "id": "fumaca-colorida",
+    "pacote": "esporte",
+    "nome": "Fumaça colorida",
+    "categoria": "abstrato",
+    "resumo": "Duas cores de fumaça se chocam atrás da palavra."
+  },
+  {
+    "id": "pista-de-corrida",
+    "pacote": "esporte",
+    "nome": "Pista de corrida",
+    "categoria": "ilustracao",
+    "resumo": "Corredor em disparada com rastro e pista passando."
+  },
+  {
+    "id": "duelo-de-luta",
+    "pacote": "esporte",
+    "nome": "Duelo",
+    "categoria": "ilustracao",
+    "resumo": "Dois lados se enfrentam e o impacto sacode a tela."
+  },
+  {
+    "id": "subiu-de-nivel",
+    "pacote": "esporte",
+    "nome": "Subiu de nível",
+    "categoria": "retro",
+    "resumo": "Joguinho em blocos com moedas, pulo e barra cheia."
+  },
+  {
+    "id": "natal-na-neve",
+    "pacote": "datas",
+    "nome": "Natal na neve",
+    "categoria": "ilustracao",
+    "resumo": "Árvore acesa, presentes caindo e neve sem parar."
+  },
+  {
+    "id": "ano-novo",
+    "pacote": "datas",
+    "nome": "Virada do ano",
+    "categoria": "ilustracao",
+    "resumo": "Contagem regressiva e fogos sobre a cidade."
+  },
+  {
+    "id": "carnaval",
+    "pacote": "datas",
+    "nome": "Carnaval",
+    "categoria": "ilustracao",
+    "resumo": "Máscara com penas, serpentina e letras que dançam."
+  },
+  {
+    "id": "festa-junina",
+    "pacote": "datas",
+    "nome": "Festa junina",
+    "categoria": "ilustracao",
+    "resumo": "Bandeirinhas, balões e fogueira numa noite de arraial."
+  },
+  {
+    "id": "jardim-em-flor",
+    "pacote": "datas",
+    "nome": "Jardim em flor",
+    "categoria": "ilustracao",
+    "resumo": "Flores que desabrocham em volta da mensagem."
+  },
+  {
+    "id": "coracao-de-fitas",
+    "pacote": "datas",
+    "nome": "Coração de fitas",
+    "categoria": "ilustracao",
+    "resumo": "Fitas de cetim que desenham um coração pulsante."
+  },
+  {
+    "id": "black-friday",
+    "pacote": "datas",
+    "nome": "Black Friday",
+    "categoria": "tipografia",
+    "resumo": "Preto, amarelo e faixas de urgência que cruzam a tela."
+  },
+  {
+    "id": "noite-assombrada",
+    "pacote": "datas",
+    "nome": "Noite assombrada",
+    "categoria": "ilustracao",
+    "resumo": "Casa mal-assombrada, abóboras acesas e morcegos."
+  },
+  {
+    "id": "aniversario",
+    "pacote": "datas",
+    "nome": "Aniversário",
+    "categoria": "ilustracao",
+    "resumo": "Bolo com velas, balões subindo e confete no sopro."
+  },
+  {
+    "id": "convite-elegante",
+    "pacote": "datas",
+    "nome": "Convite elegante",
+    "categoria": "produto",
+    "resumo": "O envelope se abre e o convite sobe com calma."
+  },
+  {
+    "id": "onda-japonesa",
+    "pacote": "mundos",
+    "nome": "Onda japonesa",
+    "categoria": "ilustracao",
+    "resumo": "A grande onda em gravura, com sol vermelho e montanha."
+  },
+  {
+    "id": "noite-estrelada",
+    "pacote": "mundos",
+    "nome": "Noite pintada",
+    "categoria": "ilustracao",
+    "resumo": "Céu de pinceladas que giram em redemoinhos de luz."
+  },
+  {
+    "id": "art-deco",
+    "pacote": "mundos",
+    "nome": "Art déco",
+    "categoria": "abstrato",
+    "resumo": "Leques dourados e linhas de cinema dos anos 20."
+  },
+  {
+    "id": "cidade-cyberpunk",
+    "pacote": "mundos",
+    "nome": "Cidade cyberpunk",
+    "categoria": "ilustracao",
+    "resumo": "Avenida de neon, chuva e carros voando."
+  },
+  {
+    "id": "viagem-espacial",
+    "pacote": "mundos",
+    "nome": "Viagem espacial",
+    "categoria": "3d",
+    "resumo": "De um planeta a outro em velocidade de dobra."
+  },
+  {
+    "id": "fundo-do-mar",
+    "pacote": "mundos",
+    "nome": "Fundo do mar",
+    "categoria": "ilustracao",
+    "resumo": "Peixes, águas-vivas e luz que desce da superfície."
+  },
+  {
+    "id": "floresta-ao-amanhecer",
+    "pacote": "mundos",
+    "nome": "Floresta ao amanhecer",
+    "categoria": "ilustracao",
+    "resumo": "Camadas de pinheiros, névoa e sol nascendo."
+  },
+  {
+    "id": "dunas-ao-entardecer",
+    "pacote": "mundos",
+    "nome": "Dunas ao entardecer",
+    "categoria": "ilustracao",
+    "resumo": "Caravana no deserto sob um sol gigante."
+  },
+  {
+    "id": "livro-pop-up",
+    "pacote": "mundos",
+    "nome": "Livro pop-up",
+    "categoria": "3d",
+    "resumo": "Livro que abre e levanta cenários de papel."
+  },
+  {
+    "id": "relojoaria",
+    "pacote": "mundos",
+    "nome": "Relojoaria",
+    "categoria": "3d",
+    "resumo": "Engrenagens de metal girando em volta do mostrador."
   }
 ]

@@ -10,8 +10,17 @@ import tres from './tres';
 import luxo from './luxo';
 import cinema from './cinema';
 import viral from './viral';
+import novos1 from './novos1';
+import novos2 from './novos2';
+import alta from './alta';
+import ia from './ia';
+import social from './social';
+import vendas from './vendas';
+import esporte from './esporte';
+import datas from './datas';
+import mundos from './mundos';
 
-export const TODOS = { ...tipografia, ...produto, ...ilustracao, ...retro, ...abstrato, ...tres, ...luxo, ...cinema, ...viral };
+export const TODOS = { ...tipografia, ...produto, ...ilustracao, ...retro, ...abstrato, ...tres, ...luxo, ...cinema, ...viral, ...novos1, ...novos2, ...alta, ...ia, ...social, ...vendas, ...esporte, ...datas, ...mundos };
 const comFontes = (C: React.FC<{ f: number }>): React.FC => () => {
   const f = useCurrentFrame(), [ok, setOk] = useState(document.fonts.check('40px Anton')), [h] = useState(() => delayRender('monta depois das fontes'));
   // As placas 3D desenham texto em canvas: só monta com as fontes prontas.

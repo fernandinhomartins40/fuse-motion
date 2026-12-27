@@ -15,7 +15,8 @@ const navegador = await openBrowser('chrome', { chromiumOptions: gl });
 const lista = (await getCompositions(serveUrl, { puppeteerInstance: navegador, chromiumOptions: gl })).filter((c) => !ids.length || ids.includes(c.id));
 const base = { serveUrl, puppeteerInstance: navegador, chromiumOptions: gl, scale: 0.5, timeoutInMilliseconds: 90_000 };
 let falhas = 0;
-for (const composition of lista) {
+const fila = [...lista];
+async function trabalhar() { for (let composition; (composition = fila.shift()); ) {
   try {
     if (modo === 'fotos') for (const frame of [12, 42, 82, 168]) await renderStill({ ...base, composition, frame, scale: 0.25, imageFormat: 'jpeg', output: `${saida}/${composition.id}-${String(frame).padStart(3, '0')}.jpg` });
     else {
@@ -28,7 +29,9 @@ for (const composition of lista) {
     }
     console.log('ok', composition.id);
   } catch (e) { falhas++; console.log('FALHOU', composition.id, String(e.message ?? e).slice(0, 400)); }
-}
+} }
+// Fotos: 4 estilos ao mesmo tempo. Vídeos: 2, porque cada um já usa várias abas.
+await Promise.all(Array.from({ length: modo === 'fotos' ? 4 : 2 }, trabalhar));
 await navegador.close({ silent: true });
 console.log(`${lista.length - falhas} de ${lista.length}`);
 process.exit(falhas ? 1 : 0);
