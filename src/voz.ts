@@ -22,6 +22,18 @@ async function duracao(arquivo: string): Promise<number> {
   return Math.round(parseFloat(stdout) * 1000) / 1000;
 }
 
+/** O que o dono precisa fazer. A ElevenLabs responde 401 também para fatura pendente e créditos no fim, não só para chave errada. */
+export function erroDaVoz(servico: "OpenAI" | "ElevenLabs", status: number, corpo: string): string {
+  const saida = `ou escolha "Sem narração" no passo Roteiro e voz.`;
+  if (/payment_issue|failed or incomplete payment|billing_not_active/i.test(corpo)) return `Sua conta da ${servico} tem um pagamento pendente. Acerte a fatura no site da ${servico} ${saida}`;
+  if (/quota_exceeded|insufficient_quota|billing_hard_limit/i.test(corpo)) return `Os créditos da sua conta da ${servico} acabaram. Recarregue no site da ${servico} ${saida}`;
+  if (/voice_not_found/i.test(corpo)) return `A voz escolhida não existe na sua conta da ${servico}. Escolha outra ${saida}`;
+  if (/missing_permissions/i.test(corpo)) return `A chave da ${servico} não tem permissão para gerar voz. Crie outra com essa permissão ${saida}`;
+  if (status === 401) return `A ${servico} recusou a chave. Coloque a chave de novo em Contas e equipe ${saida}`;
+  if (status === 429) return `A ${servico} recebeu pedidos demais agora. Espere um minuto e tente de novo.`;
+  return `A ${servico} não gerou a voz (erro ${status}). Tente de novo em alguns minutos ${saida}`;
+}
+
 async function sintetizar(p: Projeto, texto: string): Promise<Buffer> {
   const { provedor, vozId } = p.voz;
   const chave = lerChave(provedor === "openai" ? "openai" : "elevenlabs");
@@ -39,8 +51,7 @@ async function sintetizar(p: Projeto, texto: string): Promise<Buffer> {
           body: JSON.stringify({ text: texto, model_id: "eleven_v4", seed: 1414, voice_settings: { stability: 0.5, similarity_boost: 0.8, use_speaker_boost: true, speed: 1.08 } }),
         });
   if (!r.ok) {
-    const detalhe = (await r.text()).slice(0, 300).replace(chave, "***");
-    throw new Error(r.status === 401 ? "A chave da voz foi recusada." : `A voz respondeu ${r.status}: ${detalhe}`);
+    throw new Error(erroDaVoz(provedor === "openai" ? "OpenAI" : "ElevenLabs", r.status, (await r.text()).replaceAll(chave, "***")));
   }
   return Buffer.from(await r.arrayBuffer());
 }
