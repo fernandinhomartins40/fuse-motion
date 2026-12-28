@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 const base = mkdtempSync(join(tmpdir(), "fm-estudio-"));
 process.env.MOTION_DADOS = join(base, "dados");
 process.env.MOTION_LICENCAS = "http://127.0.0.1:9"; // sem internet
-const { arquivosDoDono, criarProjeto, DADOS, lerProjeto, MOLDE, pastaProjeto } = await import("./config.js");
+const { arquivosDoDono, criarProjeto, DADOS, lerProjeto, MOLDE, pastaProjeto, salvarProjeto } = await import("./config.js");
 const { motorClaude } = await import("./motores/claude.js");
 const { ajustarRoteiro, gerar, ouvir } = await import("./estudio.js");
 after(() => rmSync(base, { recursive: true, force: true }));
@@ -48,6 +48,22 @@ test("o roteiro que a IA escreve chega ao projeto, com a ideia do dono como brie
   assert.equal(depois.sessoes?.["roteiro:c1"], "conversa-1");
   assert.match(pedidos[0], /vender café em grão/);
   assert.equal(fimDe(p.id).ok, true);
+});
+
+test("o roteiro se baseia na marca: o que ela faz, a logo e o que é cada imagem, telas do app primeiro", async () => {
+  const p = novo([]);
+  for (const [pasta, nome] of [["marca", "logo.png"], ["telas", "a-bolo.png"], ["telas", "agenda.png"]]) {
+    mkdirSync(join(pastaProjeto(p.id), "public", pasta), { recursive: true });
+    writeFileSync(join(pastaProjeto(p.id), "public", pasta, nome), "x");
+  }
+  salvarProjeto({ ...p, marca: { ...p.marca, sobre: "agenda para barbearias", tipos: { "agenda.png": "tela", "a-bolo.png": "produto" } } });
+  const pedidos = fingir((pasta) => writeFileSync(join(pasta, "roteiro.json"), JSON.stringify({ falas: ["Um.", "Dois."] })));
+  await ajustarRoteiro(p.id, "crie pela marca", true);
+  assert.match(pedidos[0], /agenda para barbearias/);
+  assert.match(pedidos[0], /public\/telas\/agenda\.png \(tela do app ou do site\), public\/telas\/a-bolo\.png \(produto\)/);
+  assert.match(pedidos[0], /leia os botões/);
+  assert.match(pedidos[0], /public\/marca\/logo\.png/);
+  assert.deepEqual(JSON.parse(readFileSync(join(pastaProjeto(p.id), "src", "marca.json"), "utf8")).telas, ["telas/agenda.png", "telas/a-bolo.png"]);
 });
 
 test("roteiro sem mudança avisa o dono em vez de dizer que deu certo", async () => {

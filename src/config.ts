@@ -78,7 +78,11 @@ export interface Marca {
   cores: { principal: string; clara: string; escura: string; fundo: string };
   regras: string; // ex.: "nunca fonte com serifa"
   fontes: { titulos: string; textos: string }; // só sem serifa: FONTES em estilos.ts
+  sobre?: string; // o que a marca faz e para quem: base do roteiro
+  tipos?: Record<string, TipoImagem>; // o que é cada arquivo de public/telas; sem tipo = a IA olha e decide
 }
+export const TIPOS_IMAGEM = ["tela", "produto", "foto"] as const;
+export type TipoImagem = (typeof TIPOS_IMAGEM)[number];
 
 export interface Projeto {
   id: string;
@@ -147,12 +151,18 @@ export function arquivosDoDono(id: string, pasta: "telas" | "marca"): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((n) => /\.(png|jpe?g|webp|svg)$/i.test(n) && !deExemplo(join(dir, n))) : [];
 }
 
+/** As imagens do dono com o que cada uma é, telas do app primeiro (o celular do molde usa as primeiras). */
+export function imagensDoDono(p: Projeto): { nome: string; tipo?: TipoImagem }[] {
+  const lista = arquivosDoDono(p.id, "telas").map((nome) => ({ nome, tipo: p.marca.tipos?.[nome] }));
+  return [...lista.filter((i) => i.tipo === "tela"), ...lista.filter((i) => i.tipo !== "tela")];
+}
+
 /** Grava o projeto e o que o vídeo lê: src/marca.json (com a logo e as imagens do dono) e roteiro.json. */
 export function salvarProjeto(p: Projeto): void {
   const pasta = pastaProjeto(p.id);
   gravarJson(arquivoProjeto(p.id), p);
   const logo = arquivosDoDono(p.id, "marca")[0];
-  gravarJson(join(pasta, "src", "marca.json"), { nome: p.marca.nome, site: p.marca.site, cores: p.marca.cores, fontes: p.marca.fontes, logo: logo ? `marca/${logo}` : "", telas: arquivosDoDono(p.id, "telas").map((n) => `telas/${n}`) });
+  gravarJson(join(pasta, "src", "marca.json"), { nome: p.marca.nome, site: p.marca.site, cores: p.marca.cores, fontes: p.marca.fontes, logo: logo ? `marca/${logo}` : "", telas: imagensDoDono(p).map((i) => `telas/${i.nome}`) });
   gravarJson(join(pasta, "roteiro.json"), { falas: p.roteiro.falas, pronuncia: p.roteiro.pronuncia });
 }
 

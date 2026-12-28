@@ -33,6 +33,12 @@ export function PassoRoteiro({ estado, projeto, mudar, salvar, recarregar, abrir
   const [resposta, setResposta] = useState(""); // o que o roteirista diz ao dono
   const [antes, setAntes] = useState<string[]>(); // falas de antes do pedido: as novas aparecem destacadas
   const escrevendo = status.startsWith("…");
+  // O que a IA já sabe da marca (passo 2): com isso o roteiro sai mesmo sem o dono contar uma ideia.
+  const m = projeto.marca, quantas = (n: number, um: string, varios: string) => n > 0 && `${n} ${n === 1 ? um : varios}`;
+  const doTipo = (t: string) => projeto.telas.filter((n) => m.tipos?.[n] === t).length;
+  const soltas = projeto.telas.length - doTipo("tela") - doTipo("produto");
+  const daMarca = [m.sobre?.trim() && "o que a marca faz", projeto.logos.length > 0 && "logo", quantas(doTipo("tela"), "tela do app", "telas do app"), quantas(doTipo("produto"), "produto", "produtos"), quantas(soltas, "imagem", "imagens")].filter(Boolean) as string[];
+  const temMarca = !!m.sobre?.trim() || projeto.telas.length > 0;
   const [tocando, setTocando] = useState(false);
   const [temAudio, setTemAudio] = useState(false);
   const [velocidade, setVelocidade] = useState(1);
@@ -80,7 +86,7 @@ export function PassoRoteiro({ estado, projeto, mudar, salvar, recarregar, abrir
       await salvar();
       setAntes(r.falas);
       setResposta("");
-      await api(`/projetos/${projeto.id}/roteiro`, "POST", deIdeia ? { pedido: ideia, ideia: true } : { pedido });
+      await api(`/projetos/${projeto.id}/roteiro`, "POST", deIdeia ? { pedido: ideia.trim() || "Crie o roteiro a partir da minha marca e das minhas imagens.", ideia: true } : { pedido });
       if (deIdeia) setIdeia("");
       else setPedido("");
       setStatus(deIdeia ? "… a IA está escrevendo o roteiro" : "… o roteirista está escrevendo");
@@ -113,14 +119,15 @@ export function PassoRoteiro({ estado, projeto, mudar, salvar, recarregar, abrir
               <button className="link" aria-pressed={ordenar} onClick={() => setOrdenar(!ordenar)}><Repeat size={22} /> Reordenar</button>
             </div>
           </div>
-          <form className="cartao ideia" onSubmit={(e) => { e.preventDefault(); if (ideia.trim()) void pedirAjuste(true); }}>
+          <form className="cartao ideia" onSubmit={(e) => { e.preventDefault(); if (ideia.trim() || temMarca) void pedirAjuste(true); }}>
             <label htmlFor="ideia"><Sparkles size={18} aria-hidden="true" /> Conte a ideia do vídeo e a IA escreve o roteiro</label>
             <textarea id="ideia" rows={2} value={ideia} disabled={escrevendo} onChange={(e) => setIdeia(e.target.value)}
               placeholder="Ex.: oficina mecânica em Palmital, quero atrair quem precisa de revisão antes de viajar. Tom confiante." />
+            <p className="da-marca">{daMarca.length ? <>A IA também usa da marca: <b>{daMarca.join(", ")}</b>.{temMarca && " Sem ideia, ela cria só com isso."}</> : "Coloque a logo e as imagens no passo Marca para o roteiro falar do seu negócio."}</p>
             <div className="ideia-acoes">
               <Microfone aoTexto={(t) => setIdeia((x) => (x.trim() ? `${x.trim()} ${t}` : t))} marca={projeto.marca.nome} desligado={escrevendo} />
               {!logadas.length ? <button type="button" className="contorno" onClick={abrirContas}>Entrar numa IA</button>
-                : <button className="lima pequeno" disabled={!ideia.trim() || escrevendo}>{escrevendo ? <><LoaderCircle size={16} className="girando" /> Escrevendo…</> : r.falas.length ? "Criar outro roteiro" : "Criar roteiro"}</button>}
+                : <button className="lima pequeno" disabled={!(ideia.trim() || temMarca) || escrevendo}>{escrevendo ? <><LoaderCircle size={16} className="girando" /> Escrevendo…</> : !ideia.trim() && temMarca ? "Criar pela marca" : r.falas.length ? "Criar outro roteiro" : "Criar roteiro"}</button>}
             </div>
             {(status || resposta) && (
               <div className={`roteirista${escrevendo ? " vivo" : ""}`} role="status">

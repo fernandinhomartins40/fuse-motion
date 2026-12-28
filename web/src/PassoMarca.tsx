@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { ArrowRight, Droplet, Eye, Folder, Plus, RefreshCw, Save, Smartphone, Sparkles, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Droplet, Eye, Folder, Plus, RefreshCw, Save, Smartphone, Sparkles, Trash2, Undo2, Upload, WandSparkles } from "lucide-react";
 import { api, arquivoPublico, emBase64, type Estado, type Projeto } from "./api";
 import { Microfone } from "./Microfone";
+import { CORES_INICIAIS, lerImagem, mesmasCores, paletasDasImagens, type TipoArquivo, tipoProvavel } from "./paleta";
 import { Previa, usePrevia } from "./Previa";
 
 const CORES: [keyof Projeto["marca"]["cores"], string][] = [
@@ -10,6 +11,7 @@ const CORES: [keyof Projeto["marca"]["cores"], string][] = [
   ["clara", "Clara"],
   ["fundo", "Fundo"],
 ];
+const TIPOS: [TipoArquivo, string][] = [["logo", "Logo"], ["tela", "Tela do app"], ["produto", "Produto"], ["foto", "Foto"]];
 const ARQUIVO_FONTE: Record<string, string> = { Anton: "Anton-Regular.ttf", Inter: "Inter.ttf", "JetBrains Mono": "JetBrainsMono.ttf" };
 const pareceSite = (t: string) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(t.trim());
 
@@ -25,6 +27,14 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo, recarr
   const [enviando, setEnviando] = useState("");
   const [pedido, setPedido] = useState("");
   const marca = (parcial: Partial<Projeto["marca"]>) => mudar({ marca: { ...m, ...parcial } });
+  // Envio e leitura das imagens demoram: no fim vale o projeto de agora, não o de quando começou.
+  const vivo = useRef({ projeto, mudar });
+  vivo.current = { projeto, mudar };
+  const juntar = (r: { telas: string[]; logos: string[] }, tipos: Projeto["marca"]["tipos"] = {}, cores?: Projeto["marca"]["cores"]) => {
+    const { projeto: p, mudar: gravar } = vivo.current;
+    gravar({ telas: r.telas, logos: r.logos, marca: { ...p.marca, tipos: { ...p.marca.tipos, ...tipos }, ...(cores && { cores }) } });
+  };
+  const [paleta, setPaleta] = useState<{ aviso: string; antes?: Projeto["marca"]["cores"]; vez: number; lendo?: boolean }>({ aviso: "", vez: 0 });
   const [aviso, setAviso] = useState("");
   const salva = estado.marcas.find((x) => x.id === projeto.marcaId);
   /** Usa uma marca da biblioteca neste vídeo: troca dados, logo, telas e fontes. */
@@ -56,17 +66,52 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo, recarr
   const enviar = async (arquivos: FileList | null, troca?: { n: string; pasta: string }) => {
     if (!arquivos) return;
     let r = { telas: projeto.telas, logos: projeto.logos };
+    const tipos: NonNullable<Projeto["marca"]["tipos"]> = {};
     try {
       for (const f of Array.from(arquivos).slice(0, troca ? 1 : undefined)) {
         setEnviando(`Enviando ${f.name}…`);
-        r = await api(`/projetos/${projeto.id}/arquivos`, "POST", { pasta: troca?.pasta ?? (/logo|marca/i.test(f.name) ? "marca" : "telas"), nome: f.name, troca: troca?.n, dados: await emBase64(f) });
+        const url = URL.createObjectURL(f);
+        const lida = await lerImagem(url).catch(() => undefined);
+        URL.revokeObjectURL(url);
+        const tipo = tipoProvavel({ nome: f.name, largura: lida?.largura ?? 1, altura: lida?.altura ?? 1, transparente: !!lida?.transparente }, r.logos.length > 0);
+        const pasta = troca?.pasta ?? (tipo === "logo" ? "marca" : "telas");
+        const antes = r;
+        r = await api(`/projetos/${projeto.id}/arquivos`, "POST", { pasta, nome: f.name, troca: troca?.n, dados: await emBase64(f) });
+        const novo = r.telas.find((n) => !antes.telas.includes(n));
+        if (novo) tipos[novo] = (troca && m.tipos?.[troca.n]) || (tipo === "logo" ? "foto" : tipo);
       }
       setEnviando("");
     } catch (e) {
       setEnviando((e as Error).message);
     }
     setVersao(Date.now());
-    setProjeto({ ...projeto, ...r });
+    juntar(r, tipos);
+    // Ninguém escolheu cor ainda: a paleta já sai das imagens.
+    if (mesmasCores(vivo.current.projeto.marca.cores, CORES_INICIAIS)) await tirarCores(r, tipos);
+  };
+  /** Varinha: tira a paleta das imagens (paleta.ts). Clicar de novo mostra a próxima combinação. */
+  const tirarCores = async (r: { telas: string[]; logos: string[] } = projeto, novos: Projeto["marca"]["tipos"] = {}, vez = 0) => {
+    const antes = vivo.current.projeto.marca.cores;
+    setPaleta({ aviso: "Lendo as cores…", vez, lendo: true });
+    const tipos = { ...vivo.current.projeto.marca.tipos, ...novos };
+    const lidas = await Promise.all([...r.logos.map((n) => ({ caminho: `marca/${encodeURIComponent(n)}`, tipo: "logo" as const })), ...r.telas.map((n) => ({ caminho: `telas/${encodeURIComponent(n)}`, tipo: tipos[n] ?? ("foto" as const) }))]
+      .map(async (a) => ({ tipo: a.tipo, pixels: (await lerImagem(`/api/projetos/${projeto.id}/arquivos/${a.caminho}`).catch(() => undefined))?.pixels })));
+    const opcoes = paletasDasImagens(lidas.flatMap((l) => (l.pixels ? [{ tipo: l.tipo, pixels: l.pixels }] : [])));
+    if (!opcoes.length) return setPaleta({ aviso: r.logos.length + r.telas.length ? "Não deu para ler as cores destas imagens. Tente com a logo em PNG." : "", vez: 0 });
+    const { cores, origem } = opcoes[vez % opcoes.length];
+    juntar(r, novos, cores);
+    setPaleta({ aviso: `Cores tiradas ${origem === "logo" ? "da logo" : "das imagens"}. ${opcoes.length > 1 ? `Combinação ${(vez % opcoes.length) + 1} de ${opcoes.length}: clique na varinha para ver outra.` : "Clique em uma cor para ajustar."}`, antes, vez: vez + 1 });
+  };
+  /** O dono diz o que é o arquivo. Virar logo (ou deixar de ser) muda o arquivo de pasta. */
+  const definirTipo = async ({ n, pasta }: { n: string; pasta: string }, tipo: TipoArquivo) => {
+    try {
+      if ((pasta === "marca") === (tipo === "logo")) return juntar(projeto, tipo === "logo" ? {} : { [n]: tipo });
+      if (projeto.cenas.some(Boolean) && !confirm("O vídeo pronto já usa este arquivo e pode perder a imagem até você pedir um ajuste. Mudar mesmo assim?")) return;
+      const r = await api<{ nome: string; telas: string[]; logos: string[] }>(`/projetos/${projeto.id}/arquivos/${pasta}/${encodeURIComponent(n)}/mover`, "POST");
+      juntar(r, tipo === "logo" ? {} : { [r.nome]: tipo });
+    } catch (e) {
+      setEnviando((e as Error).message);
+    }
   };
   const apagar = async ({ n, pasta }: { n: string; pasta: string }) => {
     if (!confirm(`Apagar ${n}? A IA deixa de usar este arquivo nos próximos vídeos.`)) return;
@@ -116,6 +161,9 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo, recarr
             <label className="campo-linha"><span className="oculto">Nome da marca</span><input value={m.nome} placeholder="Nome, exatamente como aparece" onChange={(e) => marca({ nome: e.target.value })} /></label>
             <label className="campo-linha"><span className="oculto">Site</span><input value={m.site} placeholder="Site, ex.: sonic.com.br" onChange={(e) => marca({ site: e.target.value })} /></label>
           </div>
+          <label className="sobre-marca"><span>O que a marca faz</span>
+            <textarea rows={2} maxLength={1500} value={m.sobre ?? ""} placeholder="Ex.: app de agenda para barbearias. O cliente marca sozinho e recebe lembrete." onChange={(e) => marca({ sobre: e.target.value })} />
+          </label>
 
           <button
             className={`soltar${arrastando ? " arrastando" : ""}`}
@@ -125,7 +173,7 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo, recarr
             onDrop={(e) => { e.preventDefault(); setArrastando(false); enviar(e.dataTransfer.files); }}>
             <Upload size={34} aria-hidden="true" />
             <b>Adicionar arquivos</b>
-            <span>{enviando || "Arraste e solte ou clique para importar (logo e imagens)"}</span>
+            <span>{enviando || "Logo, telas do app, produtos e fotos"}</span>
           </button>
           <input ref={entrada} type="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml" className="oculto" tabIndex={-1} onChange={(e) => { void enviar(e.target.files); e.target.value = ""; }} />
           <input ref={trocaEntrada} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="oculto" tabIndex={-1} onChange={(e) => { void enviar(e.target.files, trocando); e.target.value = ""; }} />
@@ -141,13 +189,23 @@ export function PassoMarca({ estado, projeto, mudar, setProjeto, proximo, recarr
                     <button className="icone-btn" aria-label={`Apagar ${a.n}`} title="Apagar" onClick={() => void apagar(a)}><Trash2 size={16} /></button>
                   </div>
                 </div>
-                <figcaption>{a.pasta === "marca" ? "Logo · " : ""}{a.n}</figcaption>
+                <figcaption title={a.n}>{a.n}</figcaption>
+                <select aria-label={`O que é ${a.n}`} value={a.pasta === "marca" ? "logo" : m.tipos?.[a.n] ?? ""} onChange={(e) => void definirTipo(a, e.target.value as TipoArquivo)}>
+                  {a.pasta !== "marca" && !m.tipos?.[a.n] && <option value="" disabled>O que é?</option>}
+                  {TIPOS.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                </select>
               </figure>
             ))}
             <button className="mais" aria-label="Adicionar arquivo" onClick={() => entrada.current?.click()}><Plus size={30} /></button>
           </div>
 
-          <h2 className="secao"><Droplet size={24} aria-hidden="true" /> Paleta</h2>
+          <h2 className="secao"><Droplet size={24} aria-hidden="true" /> Paleta
+            <span className="varinha">
+              {paleta.antes && !mesmasCores(paleta.antes, m.cores) && <button className="icone-btn" aria-label="Voltar às cores de antes" title="Voltar às cores de antes" onClick={() => { marca({ cores: paleta.antes! }); setPaleta({ aviso: "Cores de antes de volta.", vez: 0 }); }}><Undo2 size={18} /></button>}
+              <button className="contorno" disabled={!arquivos.length || paleta.lendo} title={arquivos.length ? "Tirar as cores da logo e das imagens" : "Adicione a logo ou uma imagem primeiro"} onClick={() => void tirarCores(projeto, {}, paleta.vez)}><WandSparkles size={17} /> Cores das imagens</button>
+            </span>
+          </h2>
+          {paleta.aviso && <p className="aviso-paleta" role="status">{paleta.aviso}</p>}
           <div className="paleta">
             {CORES.map(([k, nome]) => (
               <div key={k} className="cor">

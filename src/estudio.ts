@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { atualizarPrevia, cenaPronta, cenasDoProjeto, numeroDaCena, prepararCenas, videoFeito } from "./cenas.js";
-import { arquivosDoDono, atualizarProjeto, gravarJson, lerJson, lerProjeto, OFICINA, pastaProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { arquivosDoDono, atualizarProjeto, gravarJson, imagensDoDono, lerJson, lerProjeto, OFICINA, pastaProjeto, segundosDasFalas, type Projeto } from "./config.js";
 import { equipeDe, listarContas, motorDe, type Conta } from "./contas.js";
 import { lerChave } from "./chaves.js";
 import { clipesQueFaltam, gerarClipe } from "./clipes.js";
@@ -125,6 +125,10 @@ const FALA_COM_O_DONO =
 const REGRAS_DE_TRABALHO =
   "- Grave arquivos só com a ferramenta de edição. No terminal, use só comandos simples de leitura dentro desta pasta (Get-Content, Get-ChildItem, rg), sem variáveis, blocos { } nem redirecionamento: outros comandos são recusados. Se um for recusado, siga por outro caminho sem perguntar ao dono.";
 
+const O_QUE_E = { tela: "tela do app ou do site", produto: "produto", foto: "foto" } as const;
+/** As imagens do dono, cada uma com o que ele disse que é. */
+const listaDeImagens = (p: Projeto) => imagensDoDono(p).map((i) => `public/telas/${i.nome}${i.tipo ? ` (${O_QUE_E[i.tipo]})` : ""}`).join(", ");
+
 /** Quadros que cada cena precisa durar para a fala caber (a mesma conta de molde/src/tempos.ts). */
 const quadrosDaFala = (seg: number | undefined) => Math.ceil((seg ?? 0) * 30) + 16;
 
@@ -139,13 +143,14 @@ function promptAutor(p: Projeto, material: { codigo: boolean; quadros: string[] 
     `# O cliente`,
     `- Marca: ${p.marca.nome}. Site: ${p.marca.site || "(não tem; não invente)"}.`,
     p.roteiro.pedido ? `- O que o dono pediu para este vídeo: ${p.roteiro.pedido}` : "",
+    p.marca.sobre ? `- O que a marca faz: ${p.marca.sobre}` : "",
     p.marca.regras ? `- Regras da marca: ${p.marca.regras}` : "",
     `- Cores (objeto C de src/tema.ts): principal ${p.marca.cores.principal}, clara ${p.marca.cores.clara}, escura ${p.marca.cores.escura}, fundo ${p.marca.cores.fundo}. Fontes: títulos em ${p.marca.fontes.titulos}, textos em ${p.marca.fontes.textos}. Nunca fonte com serifa.`,
     logo.length
       ? `- Logo enviada pelo dono: ${logo.map((x) => `public/marca/${x}`).join(", ")}. Use o arquivo, nunca redesenhe: <Marca /> de src/motion.tsx já mostra a logo. Ela aparece grande no fecho.`
       : `- O dono não enviou logo: <Marca /> de src/motion.tsx mostra a sigla. Não invente um símbolo.`,
     telas.length
-      ? `- Imagens enviadas pelo dono: ${telas.map((x) => `public/telas/${x}`).join(", ")}. ABRA cada uma antes de planejar, entenda o que é (tela de app, produto, pessoa, lugar) e USE TODAS com destaque, na cena em que combinam com a fala, com <Img src={staticFile('telas/ARQUIVO')} />, sem esticar nem cortar o que importa. Tela de app vai dentro de um celular (src/exemplos/Celular.tsx já usa as telas do dono); foto e produto entram com moldura, recorte, profundidade e movimento de câmera.`
+      ? `- Imagens enviadas pelo dono: ${listaDeImagens(p)}. ABRA cada uma antes de planejar, entenda o que é e o que mostra e USE TODAS com destaque, na cena em que combinam com a fala, com <Img src={staticFile('telas/ARQUIVO')} />, sem esticar nem cortar o que importa. Tela de app vai dentro de um celular (src/exemplos/Celular.tsx já usa as telas do dono), na cena em que a fala cita o que ela mostra; foto e produto entram com moldura, recorte, profundidade e movimento de câmera.`
       : `- O dono não enviou imagens. Se precisar mostrar o produto, desenhe uma interface ou um objeto crível, com o conteúdo que este cliente teria.`,
     ``,
     `# O estilo: ${estilo.nome}`,
@@ -659,12 +664,18 @@ export async function ajustarRoteiro(id: string, pedido: string, ideia = false):
     const conta = listarContas().find((c) => c.id === (equipe.roteiro ?? equipe.autor)); // sem conta própria: a mesma da animação
     if (!conta?.logado) throw new Error("Escolha uma conta com login para o roteiro.");
     emitir(id, { tipo: "etapa", agente: "roteiro", status: "trabalhando", frase: ideia ? "Escrevendo o roteiro…" : "Reescrevendo o roteiro…" });
-    const telas = arquivosDoDono(id, "telas"), estilo = estiloPorId(p.estilo);
+    const imagens = imagensDoDono(p), estilo = estiloPorId(p.estilo);
+    const logos = arquivosDoDono(id, "marca").filter((n) => !/\.svg$/i.test(n));
+    const temTela = imagens.some((i) => i.tipo === "tela");
     const texto = [
       `Você é roteirista de vídeos curtos que vendem. Escreva para um vídeo vertical de ${p.marca.nome}${p.marca.site ? ` (site ${p.marca.site})` : ""}.`,
       ideia ? `O que o dono pediu: ${pedido}` : [p.roteiro.pedido ? `O que o dono pediu no começo: ${p.roteiro.pedido}` : "", `Roteiro de hoje:\n${p.roteiro.falas.map((x, i) => `${i + 1}. ${x}`).join("\n") || "(vazio)"}`, `Pedido de mudança: ${pedido}`].filter(Boolean).join("\n"),
+      p.marca.sobre ? `O que a marca faz e para quem: ${p.marca.sobre}` : "",
       p.marca.regras ? `Regras da marca: ${p.marca.regras}` : "",
-      telas.length ? `O dono enviou imagens: ${telas.map((x) => `public/telas/${x}`).join(", ")}. Abra todas antes de escrever: elas mostram o que ele vende.` : "",
+      imagens.length
+        ? `O dono enviou imagens: ${listaDeImagens(p)}. Abra TODAS antes de escrever e baseie o roteiro nelas: descubra o que a marca vende, para quem, com que palavras e em que tom. As falas do meio falam de coisas que aparecem nessas imagens, para cada uma ter a sua cena.${temTela ? " Nas telas do app, leia os botões, os títulos e as funções: fale do que a pessoa consegue fazer ali, com os nomes que estão na tela e na ordem em que ela usaria. Nome de cliente, valor e número que aparecem nas telas são exemplos: não cite." : ""} Não prometa função que não está nas imagens nem no que o dono escreveu.`
+        : "",
+      logos.length ? `A logo está em ${logos.map((n) => `public/marca/${n}`).join(", ")}: olhe para sentir a personalidade da marca (séria, divertida, técnica, acolhedora) e escreva nesse tom.` : "",
       `O vídeo vai ser animado no estilo "${estilo.nome}" (${estilo.resumo}): escreva falas que rendam imagem e movimento.`,
       ideia
         ? `De 4 a 7 falas, de 15 a 30 segundos no total, até 12 palavras por fala. A primeira prende em 2 segundos (uma dor, uma pergunta ou uma surpresa específica deste negócio). As do meio mostram, uma por vez, o que muda na vida do cliente, em coisas concretas. A última chama para uma ação só${p.marca.site ? ` e cita ${p.marca.site}` : ""}.`

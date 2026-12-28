@@ -8,7 +8,7 @@ import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves
 import { transcreverNaNuvem } from "./nuvem.js";
 import { criarTranscritor } from "./transcricao.js";
 import { cenasDoProjeto } from "./cenas.js";
-import { arquivosDoDono, criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerJson, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, type Projeto } from "./config.js";
+import { arquivosDoDono, criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerJson, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, TIPOS_IMAGEM, type Projeto, type TipoImagem } from "./config.js";
 import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, instalandoAntigravity, instalarAntigravity, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, temAntigravity, usarAchada } from "./contas.js";
 import { atualizarEstilos, atualizarPremium, estilos, liberado, listarPacotes } from "./estilos.js";
 import { atualizarFontes, fontesNoProjeto, nomesDasFontes } from "./fontes.js";
@@ -289,6 +289,8 @@ const lerEquipe = (e: Record<string, unknown>) => {
   return { roteiro: opcional(e.roteiro), autor: String(e.autor ?? ""), revisor: opcional(e.revisor), imagens: opcional(e.imagens) };
 };
 
+const lerTipos = (t: unknown) =>
+  Object.fromEntries(Object.entries(t && typeof t === "object" ? t : {}).filter((x): x is [string, TipoImagem] => /^[\w.-]{1,200}$/.test(x[0]) && TIPOS_IMAGEM.includes(x[1])).slice(0, 200));
 const cor = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
 app.put("/api/projetos/:id", async (req, res) => {
   const p = projetoOu404(req.params.id, res);
@@ -307,7 +309,7 @@ app.put("/api/projetos/:id", async (req, res) => {
     } catch {
       return void res.status(502).json({ erro: "Sem internet para baixar esta fonte. Escolha outra ou tente de novo." });
     }
-    p.marca = { nome: String(b.marca.nome ?? "").slice(0, 80), site: String(b.marca.site ?? "").slice(0, 120), cores, regras: String(b.marca.regras ?? "").slice(0, 2000), fontes };
+    p.marca = { nome: String(b.marca.nome ?? "").slice(0, 80), site: String(b.marca.site ?? "").slice(0, 120), cores, regras: String(b.marca.regras ?? "").slice(0, 2000), fontes, sobre: String(b.marca.sobre ?? "").slice(0, 1500), tipos: lerTipos(b.marca.tipos) };
   }
   if (b.roteiro) {
     const falas = (Array.isArray(b.roteiro.falas) ? b.roteiro.falas : []).map(String).map((f: string) => f.trim()).filter(Boolean).slice(0, 20);
@@ -341,6 +343,31 @@ app.post("/api/projetos/:id/arquivos", (req, res) => {
   if (troca && troca !== nome) rmSync(join(dir, troca), { force: true });
   salvarProjeto(p); // a prévia da marca e a IA leem a lista nova em src/marca.json
   res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
+});
+// A varinha das cores lê os arquivos por aqui: não depende de o servidor da prévia já ter subido.
+app.get("/api/projetos/:id/arquivos/:pasta/:nome", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  const pasta = req.params.pasta === "marca" ? "marca" : "telas";
+  const nome = arquivosDe(p.id, pasta).find((n) => n === req.params.nome);
+  if (!nome) return void res.status(404).end();
+  res.set("Cache-Control", "no-store").sendFile(join(pastaProjeto(p.id), "public", pasta, nome));
+});
+// A logo caiu nas imagens, ou o contrário: muda de pasta. O nome novo volta na resposta, porque pode já existir um igual lá.
+app.post("/api/projetos/:id/arquivos/:pasta/:nome/mover", (req, res) => {
+  const p = projetoOu404(req.params.id, res);
+  if (!p) return;
+  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Espere a IA terminar para mudar o arquivo." });
+  const de = req.params.pasta === "marca" ? "marca" : "telas", para = de === "marca" ? "telas" : "marca";
+  const antigo = arquivosDe(p.id, de).find((n) => n === req.params.nome);
+  if (!antigo) return void res.status(404).json({ erro: "Arquivo não encontrado." });
+  const publica = join(pastaProjeto(p.id), "public"), ext = extname(antigo);
+  let nome = antigo;
+  for (let i = 2; existsSync(join(publica, para, nome)); i++) nome = `${basename(antigo, ext)}-${i}${ext}`;
+  mkdirSync(join(publica, para), { recursive: true });
+  renameSync(join(publica, de, antigo), join(publica, para, nome));
+  salvarProjeto(p);
+  res.json({ nome, telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
 });
 // ---------- Vídeos gravados pelo dono: chegam em pedaço contínuo (podem ter centenas de MB) ----------
 const gravadosDe = (id: string): Gravado[] => {

@@ -31,7 +31,7 @@ export interface Projeto {
   id: string;
   nome: string;
   estilo: string;
-  marca: { nome: string; site: string; cores: { principal: string; clara: string; escura: string; fundo: string }; regras: string; fontes: { titulos: string; textos: string } };
+  marca: { nome: string; site: string; cores: { principal: string; clara: string; escura: string; fundo: string }; regras: string; fontes: { titulos: string; textos: string }; sobre?: string; tipos?: Record<string, "tela" | "produto" | "foto"> };
   roteiro: { falas: string[]; pronuncia: Record<string, string>; pedido: string };
   voz: { provedor: "elevenlabs" | "openai" | "nenhuma"; vozId: string };
   equipe: Equipe;
