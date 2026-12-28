@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, Settings } from "lucide-react";
+import { ArrowRight, ChevronDown, Settings, Tags } from "lucide-react";
 import { api, type Estado, type Licenca, type Projeto } from "./api";
 import { Contas } from "./Contas";
 import { Entrar } from "./Entrar";
 import { Logo } from "./Logo";
+import { Marcas } from "./Marcas";
 import { PassoEstilo } from "./PassoEstilo";
 import { PassoMarca } from "./PassoMarca";
 import { PassoRoteiro } from "./PassoRoteiro";
@@ -30,6 +31,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
   const [nome, setNome] = useState("");
   const [marcaNova, setMarcaNova] = useState(""); // marca de cliente do vídeo novo
   const [contas, setContas] = useState<boolean>(); // sem valor = ainda não mexeu: abre sozinha se não houver IA conectada
+  const [verMarcas, setVerMarcas] = useState(false); // cadastro de marcas
   const salvando = useRef<number>();
   const pendente = useRef<Partial<Projeto>>({}); // mudanças ainda não gravadas, juntas
 
@@ -92,7 +94,14 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
       setErro((e as Error).message);
     }
   };
+  /** Volta ao início com a marca já escolhida, pronto para dar nome ao vídeo. */
+  const videoDaMarca = async (id: string) => {
+    await trocarProjeto(NOVO);
+    setMarcaNova(id);
+    setTimeout(() => document.querySelector<HTMLInputElement>(".barra-inicio input")?.focus());
+  };
   const trocarProjeto = async (id: string) => {
+    setVerMarcas(false);
     await salvarAgora().catch(() => undefined);
     if (id === NOVO) return setProjeto(undefined);
     await abrir(id, 0);
@@ -105,7 +114,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
         <span className="sep" aria-hidden="true" />
         <nav className="abas" aria-label="Passos do vídeo">
           {PASSOS.map((n, i) => (
-            <button key={n} disabled={!projeto} aria-current={projeto && !verContas && passo === i ? "page" : undefined} onClick={() => { setContas(false); void ir(i); }}>{n}</button>
+            <button key={n} disabled={!projeto} aria-current={projeto && !verContas && !verMarcas && passo === i ? "page" : undefined} onClick={() => { setContas(false); setVerMarcas(false); void ir(i); }}>{n}</button>
           ))}
         </nav>
         <label className="seletor">
@@ -118,6 +127,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
           <ChevronDown size={20} aria-hidden="true" />
         </label>
         <span className="sep" aria-hidden="true" />
+        <button className="icone-btn" aria-label="Marcas" title="Marcas dos clientes" aria-pressed={verMarcas && !verContas} onClick={async () => { await salvarAgora().catch(() => undefined); setContas(false); setVerMarcas(verContas || !verMarcas); }}><Tags size={23} /></button>
         <button className="icone-btn" aria-label="Contas e equipe" title="Contas e equipe" aria-pressed={verContas} onClick={() => setContas(!verContas)}><Settings size={24} /></button>
       </header>
 
@@ -128,6 +138,8 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
           setContas(false);
           if (projeto) void abrir(projeto.id); // a equipe do vídeo pode ter mudado
         }} />
+      ) : verMarcas ? (
+        <Marcas estado={estado} recarregar={carregarEstado} fechar={() => setVerMarcas(false)} novoVideo={(id) => void videoDaMarca(id)} />
       ) : !projeto ? (
         <main className="inicio">
           <div>
@@ -148,6 +160,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
             {erro && <p className="erro" role="alert">{erro}</p>}
             {estado.versaoNova && <p className="aviso novidade" role="status">Saiu a versão {estado.versaoNova.versao}. <a href={estado.versaoNova.link} target="_blank" rel="noreferrer">Baixar</a> Feche o app antes de instalar: seus vídeos continuam aqui.</p>}
             {!estado.contas.some((c) => c.logado) && <p className="aviso">Nenhuma IA conectada. <button onClick={() => setContas(true)}>Entrar no Claude ou no ChatGPT</button></p>}
+            <button className="link ver-marcas" onClick={() => setVerMarcas(true)}><Tags size={17} aria-hidden="true" /> {estado.marcas.length ? "Ver as marcas dos clientes" : "Faz vídeos para vários clientes? Cadastre a marca de cada um"}</button>
             {/* Vídeos agrupados por cliente: quem faz vídeo para vários clientes acha cada um no seu grupo. */}
             {[...estado.marcas.map((m) => ({ m, lista: estado.projetos.filter((p) => p.marcaId === m.id) })), { m: undefined, lista: estado.projetos.filter((p) => !estado.marcas.some((m) => m.id === p.marcaId)) }]
               .filter((g) => g.lista.length || g.m)
@@ -155,9 +168,9 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
                 <section key={m?.id ?? "sem"} className="grupo-marca" aria-label={m?.nome ?? "Outros vídeos"}>
                   {(m || estado.marcas.length > 0) && (
                     <h2>
-                      {m?.logo ? <img src={`/api/marcas/${m.id}/marca/${encodeURIComponent(m.logo)}`} alt="" /> : <i style={{ background: m?.cores.principal ?? "var(--texto3)" }} />}
+                      {m?.logo ? <img src={`/api/marcas/${m.id}/arquivos/marca/${encodeURIComponent(m.logo)}`} alt="" /> : <i style={{ background: m?.cores.principal ?? "var(--texto3)" }} />}
                       {m?.nome ?? "Outros vídeos"}
-                      {m && <button className="link" onClick={() => { setMarcaNova(m.id); document.querySelector<HTMLInputElement>(".barra-inicio input")?.focus(); }}>+ Vídeo</button>}
+                      {m && <button className="link" onClick={() => void videoDaMarca(m.id)}>+ Vídeo</button>}
                     </h2>
                   )}
                   <div className="projetos">
@@ -176,7 +189,7 @@ function Painel({ licenca, sair }: { licenca: Licenca; sair: () => void }) {
       ) : passo === 0 ? (
         <PassoEstilo estado={estado} projeto={projeto} mudar={mudar} proximo={() => ir(1)} recarregar={carregarEstado} />
       ) : passo === 1 ? (
-        <PassoMarca estado={estado} projeto={projeto} mudar={mudar} setProjeto={setProjeto} proximo={() => ir(2)} recarregar={carregarEstado} />
+        <PassoMarca estado={estado} projeto={projeto} mudar={mudar} salvar={salvarAgora} setProjeto={setProjeto} proximo={() => ir(2)} recarregar={carregarEstado} />
       ) : passo === 2 ? (
         <PassoRoteiro estado={estado} projeto={projeto} mudar={mudar} salvar={salvarAgora} recarregar={() => abrir(projeto.id)} abrirContas={() => setContas(true)}
           gerar={async () => {

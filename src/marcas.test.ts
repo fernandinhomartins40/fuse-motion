@@ -6,7 +6,7 @@ import test from "node:test";
 
 process.env.MOTION_DADOS = mkdtempSync(join(tmpdir(), "fm-marcas-"));
 const { criarProjeto, lerProjeto, pastaProjeto } = await import("./config.js");
-const { aplicarMarca, listarMarcas, salvarMarcaDoProjeto } = await import("./marcas.js");
+const { aplicarMarca, criarMarca, gravarMarca, lerMarca, listarMarcas, marcaComNome, salvarMarcaDoProjeto } = await import("./marcas.js");
 
 test("marca do cliente: salva de um vídeo e aplica em outro, com logo e telas", async () => {
   const base = { estilo: "x", roteiro: { falas: ["a"], pronuncia: {}, pedido: "" }, voz: { provedor: "nenhuma" as const, vozId: "" }, equipe: { autor: "" } };
@@ -26,4 +26,26 @@ test("marca do cliente: salva de um vídeo e aplica em outro, com logo e telas",
   assert.ok(existsSync(join(pastaProjeto(b.id), "public", "marca", "logo.png")));
   assert.deepEqual(readdirSync(join(pastaProjeto(b.id), "public", "telas")), []); // as telas do molde saem: valem as da marca
   assert.equal(await aplicarMarca(b, "../fora"), false);
+});
+
+test("cada cliente tem a sua marca: outra marca não mexe na primeira, e mudar o cadastro não mexe nos vídeos", async () => {
+  const cores = { principal: "#111111", clara: "#222222", escura: "#333333", fundo: "#444444" };
+  const marca = { nome: "Café Lua", site: "", cores, regras: "", fontes: { titulos: "Anton", textos: "Inter" }, sobre: "Cafeteria", tipos: { "a.png": "produto" as const } };
+  const id = criarMarca(marca); // sem vídeo nenhum
+  assert.equal(marcaComNome("cafe lua"), id);
+  assert.equal(marcaComNome("Café Lua", id), undefined);
+
+  const v = criarProjeto("Vídeo C", { estilo: "x", marca, roteiro: { falas: [], pronuncia: {}, pedido: "" }, voz: { provedor: "nenhuma", vozId: "" }, equipe: { autor: "" } });
+  await aplicarMarca(v, id);
+  assert.equal(v.marca.sobre, "Cafeteria");
+  assert.deepEqual(v.marca.tipos, { "a.png": "produto" });
+
+  v.marca = { ...v.marca, nome: "Outro Cliente" };
+  const outra = salvarMarcaDoProjeto(v, true);
+  assert.notEqual(outra, id);
+  assert.equal(lerMarca(id)?.nome, "Café Lua");
+  assert.equal(lerProjeto(v.id)?.marcaId, outra);
+
+  gravarMarca(outra, { ...v.marca, site: "novo.com" });
+  assert.equal(lerProjeto(v.id)?.marca.site, "");
 });

@@ -8,11 +8,11 @@ import { apagarChave, ehServico, FORMATO, gravarChave, lerChave } from "./chaves
 import { transcreverNaNuvem } from "./nuvem.js";
 import { criarTranscritor } from "./transcricao.js";
 import { cenasDoProjeto } from "./cenas.js";
-import { arquivosDoDono, criarProjeto, ehAtalho, enderecoSite, ligarAtalho, lerJson, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, TIPOS_IMAGEM, type Projeto, type TipoImagem } from "./config.js";
+import { arquivosDoDono, criarProjeto, ehAtalho, enderecoSite, imagensDaPasta, ligarAtalho, lerJson, lerProjeto, listarProjetos, OFICINA, pastaProjeto, RAIZ, RECURSOS, salvarProjeto, segundosDasFalas, TIPOS_IMAGEM, type Marca, type Projeto, type TipoImagem } from "./config.js";
 import { cancelarLogin, contasAchadas, enviarCodigo, equipeDe, equipePadrao, iniciarLogin, instalandoAntigravity, instalarAntigravity, listarContas, loginAtual, removerConta, renomearConta, salvarEquipe, temAntigravity, usarAchada } from "./contas.js";
 import { atualizarEstilos, atualizarPremium, estilos, liberado, listarPacotes } from "./estilos.js";
 import { atualizarFontes, fontesNoProjeto, nomesDasFontes } from "./fontes.js";
-import { aplicarMarca, apagarMarca, arquivoDaMarca, listarMarcas, salvarMarcaDoProjeto } from "./marcas.js";
+import { aplicarMarca, apagarMarca, criarMarca, gravarMarca, lerMarca, listarMarcas, marcaComNome, pastaMarca, salvarMarcaDoProjeto } from "./marcas.js";
 import { analisarGravados, EXTENSOES, type Gravado } from "./gravados.js";
 import { ajustarRoteiro, gerar, ouvir, parar, pedirDepois, render, responderPermissao, trabalhando } from "./estudio.js";
 import { entrar, estadoLicenca, pedirAoSite, renovarPasse, sair as sairDaLicenca } from "./licenca.js";
@@ -243,14 +243,39 @@ app.get("/api/estado", async (_req, res) => {
 });
 
 // ---------- Marcas dos clientes ----------
-app.get("/api/marcas/:id/:pasta/:nome", (req, res) => {
-  const arquivo = arquivoDaMarca(req.params.id, req.params.pasta, req.params.nome);
-  if (!arquivo || !existsSync(arquivo)) return void res.status(404).end();
-  res.sendFile(arquivo);
-});
+const marcaNova = (nome: string): Marca => ({ nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa.", fontes: { titulos: "Anton", textos: "Inter" } });
+const jaExiste = (nome: string) => ({ erro: `Já existe uma marca chamada ${nome.trim()}. Use outro nome.` });
+const marcaAberta = (id: string, marca: Marca) => ({ id, marca, telas: imagensDaPasta(join(pastaMarca(id), "telas")), logos: imagensDaPasta(join(pastaMarca(id), "marca")) });
+// Com projeto: guarda a marca daquele vídeo (nova = outra marca, sem mexer na que ele usava). Só com nome: cadastro do zero.
 app.post("/api/marcas", (req, res) => {
-  const p = projetoOu404(String(req.body?.projeto ?? ""), res);
-  if (p) res.json({ marcaId: salvarMarcaDoProjeto(p) });
+  if (!req.body?.projeto) {
+    const nome = String(req.body?.nome ?? "").trim().slice(0, 80);
+    if (!nome) return void res.status(400).json({ erro: "Dê um nome à marca." });
+    if (marcaComNome(nome)) return void res.status(409).json(jaExiste(nome));
+    return void res.json({ marcaId: criarMarca(marcaNova(nome)) });
+  }
+  const p = projetoOu404(String(req.body.projeto), res);
+  if (!p) return;
+  const nova = req.body.nova === true || !p.marcaId || !lerMarca(p.marcaId);
+  const nome = p.marca.nome.trim() || p.nome;
+  if (marcaComNome(nome, nova ? undefined : p.marcaId)) return void res.status(409).json(jaExiste(nome));
+  res.json({ marcaId: salvarMarcaDoProjeto(p, nova) });
+});
+app.get("/api/marcas/:id", (req, res) => {
+  const m = lerMarca(req.params.id);
+  if (!m) return void res.status(404).json({ erro: "Marca não encontrada." });
+  res.json(marcaAberta(req.params.id, m));
+});
+// Mudar o cadastro vale para os próximos vídeos; os que já existem guardam a cópia deles.
+app.put("/api/marcas/:id", (req, res) => {
+  const { id } = req.params;
+  if (!lerMarca(id)) return void res.status(404).json({ erro: "Marca não encontrada." });
+  const m = lerMarcaDoPedido(req.body?.marca);
+  if (!m) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
+  if (!m.nome.trim()) return void res.status(400).json({ erro: "Dê um nome à marca." });
+  if (marcaComNome(m.nome, id)) return void res.status(409).json(jaExiste(m.nome));
+  gravarMarca(id, m);
+  res.json({ ok: true });
 });
 app.delete("/api/marcas/:id", (req, res) => {
   apagarMarca(req.params.id);
@@ -269,7 +294,7 @@ app.post("/api/projetos", async (req, res) => {
   if (!nome) return void res.status(400).json({ erro: "Dê um nome ao vídeo." });
   const p = criarProjeto(nome, {
     estilo: estilos()[0].id,
-    marca: { nome, site: "", cores: { principal: "#166DF8", clara: "#5B9BFF", escura: "#0B1220", fundo: "#020617" }, regras: "Nunca fonte com serifa.", fontes: { titulos: "Anton", textos: "Inter" } },
+    marca: marcaNova(nome),
     roteiro: { falas: [], pronuncia: {}, pedido: "" }, // vazio de propósito: texto de exemplo virava vídeo
     voz: { provedor: lerChave("elevenlabs") ? "elevenlabs" : "nenhuma", vozId: VOZ_PADRAO.elevenlabs },
     equipe: equipePadrao(), // a que o dono definiu em Contas e equipe
@@ -292,24 +317,31 @@ const lerEquipe = (e: Record<string, unknown>) => {
 const lerTipos = (t: unknown) =>
   Object.fromEntries(Object.entries(t && typeof t === "object" ? t : {}).filter((x): x is [string, TipoImagem] => /^[\w.-]{1,200}$/.test(x[0]) && TIPOS_IMAGEM.includes(x[1])).slice(0, 200));
 const cor = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
+/** Marca vinda da tela, com tudo conferido; undefined = cor inválida. */
+function lerMarcaDoPedido(b: Partial<Marca> | undefined): Marca | undefined {
+  const cores = (b?.cores ?? {}) as Marca["cores"];
+  if (!b || !(["principal", "clara", "escura", "fundo"] as const).every((k) => cor(cores[k]))) return undefined;
+  const { principal, clara, escura, fundo } = cores;
+  // Só nomes do catálogo sem serifa.
+  const nomes = nomesDasFontes(), f = b.fontes;
+  const fontes = { titulos: f && nomes.includes(f.titulos) ? f.titulos : "Anton", textos: f && nomes.includes(f.textos) ? f.textos : "Inter" };
+  return { nome: String(b.nome ?? "").slice(0, 80), site: String(b.site ?? "").slice(0, 120), cores: { principal, clara, escura, fundo }, regras: String(b.regras ?? "").slice(0, 2000), fontes, sobre: String(b.sobre ?? "").slice(0, 1500), tipos: lerTipos(b.tipos) };
+}
 app.put("/api/projetos/:id", async (req, res) => {
   const p = projetoOu404(req.params.id, res);
   if (!p) return;
   const b = req.body ?? {};
   if (typeof b.estilo === "string" && estilos().some((e) => e.id === b.estilo && liberado(e))) p.estilo = b.estilo;
   if (b.marca) {
-    const cores = b.marca.cores ?? {};
-    if (!["principal", "clara", "escura", "fundo"].every((k) => cor(cores[k]))) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
-    const f = b.marca.fontes ?? {};
-    // Só nomes do catálogo sem serifa; a fonte nova baixa antes de valer, para o vídeo nunca ficar sem ela.
-    const nomes = nomesDasFontes();
-    const fontes = { titulos: nomes.includes(f.titulos) ? f.titulos : "Anton", textos: nomes.includes(f.textos) ? f.textos : "Inter" };
+    const marca = lerMarcaDoPedido(b.marca);
+    if (!marca) return void res.status(400).json({ erro: "Cor inválida: use #RRGGBB." });
+    const { fontes } = marca; // a fonte nova baixa antes de valer, para o vídeo nunca ficar sem ela
     try {
       if (fontes.titulos !== p.marca.fontes?.titulos || fontes.textos !== p.marca.fontes?.textos) await fontesNoProjeto(pastaProjeto(p.id), [fontes.titulos, fontes.textos]);
     } catch {
       return void res.status(502).json({ erro: "Sem internet para baixar esta fonte. Escolha outra ou tente de novo." });
     }
-    p.marca = { nome: String(b.marca.nome ?? "").slice(0, 80), site: String(b.marca.site ?? "").slice(0, 120), cores, regras: String(b.marca.regras ?? "").slice(0, 2000), fontes, sobre: String(b.marca.sobre ?? "").slice(0, 1500), tipos: lerTipos(b.marca.tipos) };
+    p.marca = marca;
   }
   if (b.roteiro) {
     const falas = (Array.isArray(b.roteiro.falas) ? b.roteiro.falas : []).map(String).map((f: string) => f.trim()).filter(Boolean).slice(0, 20);
@@ -327,47 +359,75 @@ app.put("/api/projetos/:id", async (req, res) => {
   res.json(p);
 });
 
-// Telas do app e logo: chegam em base64 e vão para public/telas ou public/marca.
-app.post("/api/projetos/:id/arquivos", (req, res) => {
-  const p = projetoOu404(req.params.id, res);
-  if (!p) return;
-  const pasta = req.body?.pasta === "marca" ? "marca" : "telas";
+// Logo e imagens de um vídeo ou de uma marca do cadastro: mesmas rotas, muda só a pasta.
+type DonoDosArquivos = { raiz: string; ocupado: boolean; salvar: () => void };
+function donoDosArquivos(req: express.Request, res: express.Response): DonoDosArquivos | undefined {
+  const id = String(req.params.id);
+  if (req.path.startsWith("/api/marcas/")) {
+    if (lerMarca(id)) return { raiz: pastaMarca(id), ocupado: false, salvar: () => {} };
+    res.status(404).json({ erro: "Marca não encontrada." });
+    return undefined;
+  }
+  const p = projetoOu404(id, res);
+  // Salvar: a prévia da marca e a IA leem a lista nova em src/marca.json.
+  return p && { raiz: join(pastaProjeto(p.id), "public"), ocupado: trabalhando(p.id), salvar: () => salvarProjeto(p) };
+}
+const rotas = (fim: string) => [`/api/projetos/:id/arquivos${fim}`, `/api/marcas/:id/arquivos${fim}`];
+const listas = (d: DonoDosArquivos) => ({ telas: imagensDaPasta(join(d.raiz, "telas")), logos: imagensDaPasta(join(d.raiz, "marca")) });
+/** Só um nome que está na lista da pasta: nunca um caminho vindo de fora. */
+const achar = (d: DonoDosArquivos, pasta: string, nome: unknown) => imagensDaPasta(join(d.raiz, pasta)).find((n) => n === nome);
+const pastaPedida = (p: unknown) => (p === "marca" ? "marca" : "telas");
+
+// Chegam em base64 e vão para telas/ ou marca/.
+app.post(rotas(""), (req, res) => {
+  const d = donoDosArquivos(req, res);
+  if (!d) return;
+  const pasta = pastaPedida(req.body?.pasta);
   let nome = basename(String(req.body?.nome ?? "")).replace(/[^\w.-]+/g, "-");
   if (!/\.(png|jpe?g|webp|svg)$/i.test(nome)) return void res.status(400).json({ erro: "Envie PNG, JPG, WEBP ou SVG." });
-  const dir = join(pastaProjeto(p.id), "public", pasta);
+  const dir = join(d.raiz, pasta);
   // Trocar: o arquivo novo fica com o nome do antigo (a IA já usa esse nome nas cenas); muda só a extensão, se mudar.
-  const troca = arquivosDe(p.id, pasta).find((n) => n === req.body?.troca);
+  const troca = achar(d, pasta, req.body?.troca);
   if (troca) nome = troca.replace(/\.\w+$/, extname(nome).toLowerCase());
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, nome), Buffer.from(String(req.body?.dados ?? ""), "base64"));
   if (troca && troca !== nome) rmSync(join(dir, troca), { force: true });
-  salvarProjeto(p); // a prévia da marca e a IA leem a lista nova em src/marca.json
-  res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
+  d.salvar();
+  res.json(listas(d));
 });
-// A varinha das cores lê os arquivos por aqui: não depende de o servidor da prévia já ter subido.
-app.get("/api/projetos/:id/arquivos/:pasta/:nome", (req, res) => {
-  const p = projetoOu404(req.params.id, res);
-  if (!p) return;
-  const pasta = req.params.pasta === "marca" ? "marca" : "telas";
-  const nome = arquivosDe(p.id, pasta).find((n) => n === req.params.nome);
+// As telas e a varinha das cores leem os arquivos por aqui: não depende de o servidor da prévia já ter subido.
+app.get(rotas("/:pasta/:nome"), (req, res) => {
+  const d = donoDosArquivos(req, res);
+  if (!d) return;
+  const pasta = pastaPedida(req.params.pasta);
+  const nome = achar(d, pasta, req.params.nome);
   if (!nome) return void res.status(404).end();
-  res.set("Cache-Control", "no-store").sendFile(join(pastaProjeto(p.id), "public", pasta, nome));
+  res.set("Cache-Control", "no-store").sendFile(join(d.raiz, pasta, nome));
 });
 // A logo caiu nas imagens, ou o contrário: muda de pasta. O nome novo volta na resposta, porque pode já existir um igual lá.
-app.post("/api/projetos/:id/arquivos/:pasta/:nome/mover", (req, res) => {
-  const p = projetoOu404(req.params.id, res);
-  if (!p) return;
-  if (trabalhando(p.id)) return void res.status(409).json({ erro: "Espere a IA terminar para mudar o arquivo." });
-  const de = req.params.pasta === "marca" ? "marca" : "telas", para = de === "marca" ? "telas" : "marca";
-  const antigo = arquivosDe(p.id, de).find((n) => n === req.params.nome);
+app.post(rotas("/:pasta/:nome/mover"), (req, res) => {
+  const d = donoDosArquivos(req, res);
+  if (!d) return;
+  if (d.ocupado) return void res.status(409).json({ erro: "Espere a IA terminar para mudar o arquivo." });
+  const de = pastaPedida(req.params.pasta), para = de === "marca" ? "telas" : "marca";
+  const antigo = achar(d, de, req.params.nome);
   if (!antigo) return void res.status(404).json({ erro: "Arquivo não encontrado." });
-  const publica = join(pastaProjeto(p.id), "public"), ext = extname(antigo);
+  const ext = extname(antigo);
   let nome = antigo;
-  for (let i = 2; existsSync(join(publica, para, nome)); i++) nome = `${basename(antigo, ext)}-${i}${ext}`;
-  mkdirSync(join(publica, para), { recursive: true });
-  renameSync(join(publica, de, antigo), join(publica, para, nome));
-  salvarProjeto(p);
-  res.json({ nome, telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
+  for (let i = 2; existsSync(join(d.raiz, para, nome)); i++) nome = `${basename(antigo, ext)}-${i}${ext}`;
+  mkdirSync(join(d.raiz, para), { recursive: true });
+  renameSync(join(d.raiz, de, antigo), join(d.raiz, para, nome));
+  d.salvar();
+  res.json({ nome, ...listas(d) });
+});
+app.delete(rotas("/:pasta/:nome"), (req, res) => {
+  const d = donoDosArquivos(req, res);
+  if (!d) return;
+  const pasta = pastaPedida(req.params.pasta);
+  const nome = achar(d, pasta, req.params.nome);
+  if (nome) rmSync(join(d.raiz, pasta, nome), { force: true });
+  d.salvar();
+  res.json(listas(d));
 });
 // ---------- Vídeos gravados pelo dono: chegam em pedaço contínuo (podem ter centenas de MB) ----------
 const gravadosDe = (id: string): Gravado[] => {
@@ -401,17 +461,6 @@ app.delete("/api/projetos/:id/videos/:nome", async (req, res) => {
   const nome = gravadosDe(p.id).find((g) => g.arquivo === req.params.nome)?.arquivo;
   if (nome) rmSync(join(pastaProjeto(p.id), "public", "videos", nome), { force: true });
   res.json({ videos: await analisarGravados(pastaProjeto(p.id), transcritor) });
-});
-
-app.delete("/api/projetos/:id/arquivos/:pasta/:nome", (req, res) => {
-  const p = projetoOu404(req.params.id, res);
-  if (!p) return;
-  const pasta = req.params.pasta === "marca" ? "marca" : "telas";
-  // Só um nome que está na lista da pasta: nunca um caminho vindo de fora.
-  const nome = arquivosDe(p.id, pasta).find((n) => n === req.params.nome);
-  if (nome) rmSync(join(pastaProjeto(p.id), "public", pasta, nome), { force: true });
-  salvarProjeto(p);
-  res.json({ telas: arquivosDe(p.id, "telas"), logos: arquivosDe(p.id, "marca") });
 });
 
 app.put("/api/chaves/:servico", (req, res) => {

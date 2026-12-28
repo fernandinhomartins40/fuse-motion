@@ -146,8 +146,8 @@ export const deExemplo = (arquivo: string): boolean => {
   return existsSync(exemplo) && statSync(exemplo).size === statSync(arquivo).size;
 };
 /** Arquivos que o dono enviou: "telas" (fotos, telas, produtos) ou "marca" (logo). */
-export function arquivosDoDono(id: string, pasta: "telas" | "marca"): string[] {
-  const dir = join(pastaProjeto(id), "public", pasta);
+export const arquivosDoDono = (id: string, pasta: "telas" | "marca"): string[] => imagensDaPasta(join(pastaProjeto(id), "public", pasta));
+export function imagensDaPasta(dir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((n) => /\.(png|jpe?g|webp|svg)$/i.test(n) && !deExemplo(join(dir, n))) : [];
 }
 
