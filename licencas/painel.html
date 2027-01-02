@@ -158,10 +158,10 @@
           botao("Liberar PCs", async () => { if (await perguntar("Liberar computadores", `${email} terá que entrar de novo nos computadores.`)) fazer("liberar-pcs", { email }, "Computadores liberados."); }),
           !c.admin && botao(c.bloqueada ? "Desbloquear" : "Bloquear", async () => { if (await perguntar(c.bloqueada ? "Desbloquear licença" : "Bloquear licença", c.bloqueada ? email : `${email} perde o acesso em até 6 horas com internet, ou até 14 dias sem internet.`)) fazer("bloquear", { email, sim: !c.bloqueada }, c.bloqueada ? "Licença desbloqueada." : "Licença bloqueada."); }),
         ].filter(Boolean));
-        return linha([c.nome || "Sem nome", el("small", email)], situacao, dia(c.licenca_ate), `${c.pcs} de 2`, acoes);
+        return linha([c.nome || "Sem nome", el("small", email)], situacao, fim(c) > Date.UTC(2100, 0) ? "Vitalícia" : dia(c.licenca_ate), `${c.pcs} de 2`, acoes);
       }));
       if (!vistos.length) $("#clientes").replaceChildren(linha(el("span", q ? "Ninguém encontrado." : "Nenhum cliente ainda.", "fraco")));
-      $("#pedidos").replaceChildren(...dados.pedidos.map((p) => linha([p.nome, el("small", p.email)], p.pacote ? "Pacote " + p.pacote : "Licença anual", p.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), dia(p.criado), p.pago_em ? el("span", "Pago em " + dia(p.pago_em), "ok") : el("span", "Aguardando", "fraco"))));
+      $("#pedidos").replaceChildren(...dados.pedidos.map((p) => linha([p.nome, el("small", p.email)], p.pacote ? "Pacote " + p.pacote : p.plano === "vitalicio" ? "Licença vitalícia" : "Licença anual", p.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), dia(p.criado), p.pago_em ? el("span", "Pago em " + dia(p.pago_em), "ok") : el("span", "Aguardando", "fraco"))));
       if (!dados.pedidos.length) $("#pedidos").replaceChildren(linha(el("span", "Nenhum pedido ainda.", "fraco")));
       $("#estado-pix").textContent = dados.pix ? "Ligado. O cliente paga no site e a licença é liberada sozinha." : "Desligado. Cole a chave para o site começar a vender.";
       $("#estado-pix").className = dados.pix ? "ok" : "fraco";

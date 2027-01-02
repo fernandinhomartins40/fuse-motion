@@ -1,9 +1,9 @@
-// Compra da licença anual com Pix pelo Asaas. Sem webhook: o servidor pergunta ao Asaas se o pedido foi pago,
+// Compra da licença (anual ou vitalícia) com Pix pelo Asaas. Sem webhook: o servidor pergunta ao Asaas se o pedido foi pago,
 // quando a tela do cliente consulta e também de tempos em tempos (para quem paga e fecha a página).
 import { randomBytes } from "node:crypto";
 import { Aviso, confirmarPedido, gravarAjuste, lerAjuste, prepararConta } from "./banco.mjs";
 
-export const PRECO = 197;
+export const PLANOS = { anual: { valor: 197, descricao: "Fusemotion: licença anual" }, vitalicio: { valor: 297, descricao: "Fusemotion: licença vitalícia" } };
 export const PRECO_PACOTE = 67;
 const PAGO = new Set(["RECEIVED", "CONFIRMED"]);
 /** Origem do anúncio, vinda do navegador: valor estranho é descartado, nunca barra a compra. */
@@ -45,7 +45,7 @@ export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
     }
   }
 
-  /** Cria a cobrança Pix e o pedido. pacote vazio = licença anual. */
+  /** Cria a cobrança Pix e o pedido. pacote vazio = licença. */
   async function cobrar({ nome, cpfCnpj, email, senha, valor, descricao, pacote = null }) {
     nome = String(nome ?? "").trim().slice(0, 120);
     const documento = String(cpfCnpj ?? "").replace(/\D/g, "");
@@ -62,11 +62,12 @@ export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
   }
 
   return {
-    async comprar({ nome, email, cpfCnpj, senha, fbc, campanha }) {
+    async comprar({ nome, email, cpfCnpj, senha, plano = "anual", fbc, campanha }) {
+      if (!Object.hasOwn(PLANOS, plano)) throw new Aviso("Plano não encontrado.");
       if (String(nome ?? "").trim().length < 3) throw new Aviso("Informe o seu nome completo.");
       const conta = prepararConta(email, senha);
-      const r = await cobrar({ nome, cpfCnpj, email: conta.email, senha: conta.senha, valor: PRECO, descricao: "Fusemotion: licença anual" });
-      db.prepare("UPDATE pedidos SET medir = 1, fbc = ?, campanha = ? WHERE id = ?").run(origem(fbc, /^fb\.1\.\d{10,16}\.[\w-]{1,500}$/), origem(campanha, /^[\w .|-]{1,60}$/), r.pedido);
+      const r = await cobrar({ nome, cpfCnpj, email: conta.email, senha: conta.senha, ...PLANOS[plano] });
+      db.prepare("UPDATE pedidos SET plano = ?, medir = 1, fbc = ?, campanha = ? WHERE id = ?").run(plano, origem(fbc, /^fb\.1\.\d{10,16}\.[\w-]{1,500}$/), origem(campanha, /^[\w .|-]{1,60}$/), r.pedido);
       return r;
     },
 
@@ -76,7 +77,7 @@ export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
     },
 
     async consultar(id) {
-      const ler = () => db.prepare("SELECT id, email, cobranca, valor, pix, qr, renovou, pago_em FROM pedidos WHERE id = ?").get(String(id ?? ""));
+      const ler = () => db.prepare("SELECT id, email, cobranca, valor, pix, qr, renovou, pago_em, plano FROM pedidos WHERE id = ?").get(String(id ?? ""));
       let p = ler();
       if (!p) throw new Aviso("Pedido não encontrado.", 404);
       if (!p.pago_em) {
@@ -84,7 +85,7 @@ export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
         await conferir(p).catch(() => undefined);
         p = ler();
       }
-      return p.pago_em ? { pago: true, email: p.email, renovou: !!p.renovou } : { pago: false, email: p.email, valor: p.valor, pix: p.pix, qr: p.qr };
+      return p.pago_em ? { pago: true, email: p.email, renovou: !!p.renovou, vitalicio: p.plano === "vitalicio" } : { pago: false, email: p.email, valor: p.valor, pix: p.pix, qr: p.qr };
     },
 
     // shortcut: consulta um por um os pedidos abertos dos últimos 3 dias; trocar por webhook do Asaas se passar de centenas por dia.

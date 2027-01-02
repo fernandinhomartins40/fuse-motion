@@ -7,6 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 /** Quantos computadores podem usar a mesma licença ao mesmo tempo. */
 export const MAX_PCS = 2;
 
+/** Data da licença vitalícia. As telas mostram "vitalícia" para qualquer data depois de 2100. */
+export const SEM_FIM = "2999-12-31T00:00:00.000Z";
+
 /** Erro com mensagem que pode ir para a tela do cliente. */
 export class Aviso extends Error {
   constructor(mensagem, status = 400) {
@@ -58,6 +61,8 @@ export function abrirBanco(arquivo) {
   `);
   // Pedidos de antes dos pacotes de estilos: pacote vazio = licença anual.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('pedidos') WHERE name = 'pacote'").get()) db.exec("ALTER TABLE pedidos ADD COLUMN pacote TEXT");
+  // Plano da licença: vazio = anual; "vitalicio" não vence.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('pedidos') WHERE name = 'plano'").get()) db.exec("ALTER TABLE pedidos ADD COLUMN plano TEXT");
   // Medição dos anúncios (vendas.mjs): pedido de antes da política de privacidade fica com medir = 0 e nunca sai daqui.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('pedidos') WHERE name = 'medir'").get())
     db.exec("ALTER TABLE pedidos ADD COLUMN medir INTEGER NOT NULL DEFAULT 0; ALTER TABLE pedidos ADD COLUMN avisado INTEGER NOT NULL DEFAULT 0; ALTER TABLE pedidos ADD COLUMN fbc TEXT; ALTER TABLE pedidos ADD COLUMN campanha TEXT");
@@ -103,7 +108,7 @@ export function renovar(db, email, dias = 365) {
   conferirDias(dias);
   const c = db.prepare("SELECT licenca_ate FROM contas WHERE email = ?").get(normalizarEmail(email));
   if (!c) throw new Aviso("Conta não encontrada.", 404);
-  const ate = somarDias(c.licenca_ate, dias);
+  const ate = c.licenca_ate >= SEM_FIM ? SEM_FIM : somarDias(c.licenca_ate, dias);
   db.prepare("UPDATE contas SET licenca_ate = ? WHERE email = ?").run(ate, normalizarEmail(email));
   return ate;
 }
@@ -149,15 +154,16 @@ export function confirmarPedido(db, id) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const { changes } = db.prepare("UPDATE pedidos SET pago_em = datetime('now') WHERE id = ? AND pago_em IS NULL").run(id);
-    const p = changes && db.prepare("SELECT email, nome, senha, pacote FROM pedidos WHERE id = ?").get(id);
+    const p = changes && db.prepare("SELECT email, nome, senha, pacote, plano FROM pedidos WHERE id = ?").get(id);
     if (p?.pacote) {
       // Pacote de estilos: só libera para a conta que pediu (o pedido nasce de um passe válido).
       db.prepare("INSERT INTO pacotes_conta (email, pacote) VALUES (?, ?) ON CONFLICT DO NOTHING").run(p.email, p.pacote);
       db.prepare("UPDATE pedidos SET qr = '', pix = '' WHERE id = ?").run(id);
     } else if (p) {
       // Quem já é cliente mantém a senha atual: pagar com o e-mail de outra pessoa não dá acesso à conta dela.
-      const nova = db.prepare("INSERT INTO contas (email, senha, licenca_ate, nome) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING").run(p.email, p.senha, somarDias("", 365), p.nome).changes;
-      if (!nova) renovar(db, p.email, 365);
+      const nova = db.prepare("INSERT INTO contas (email, senha, licenca_ate, nome) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING").run(p.email, p.senha, p.plano === "vitalicio" ? SEM_FIM : somarDias("", 365), p.nome).changes;
+      if (!nova && p.plano === "vitalicio") db.prepare("UPDATE contas SET licenca_ate = ? WHERE email = ?").run(SEM_FIM, p.email);
+      else if (!nova) renovar(db, p.email, 365);
       db.prepare("UPDATE pedidos SET renovou = ?, senha = '', qr = '', pix = '' WHERE id = ?").run(nova ? 0 : 1, id);
     }
     db.exec("COMMIT");

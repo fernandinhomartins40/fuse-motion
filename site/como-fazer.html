@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Como fazer um vídeo motion com IA · Fusemotion</title>
+  <meta name="description" content="O passo a passo e um prompt grátis para criar um vídeo motion com a sua conta do Claude ou do ChatGPT." />
+  <meta property="og:title" content="Como fazer um vídeo motion com IA" />
+  <meta property="og:description" content="Passo a passo e prompt grátis para copiar." />
+  <meta property="og:image" content="https://fusemotion.com.br/img/estudio.webp" />
+  <link rel="icon" href="img/icone.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --fundo: #070809; --painel: #0c0d0f; --campo: #17191a; --borda: #2a2d30; --texto: #f4f5f6; --texto2: #b4b8be; --lima: #c6ff00; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse 70% 420px at 50% 0, rgba(198, 255, 0, .09), transparent 70%), var(--fundo); color: var(--texto2); font: 400 17px/1.6 Inter, system-ui, sans-serif; }
+    main { width: min(720px, 100% - 40px); margin: 0 auto; padding: 40px 0 80px; }
+    .logo { display: inline-flex; margin-bottom: 36px; }
+    h1 { margin: 0 0 12px; color: var(--texto); font: 700 clamp(34px, 8vw, 52px)/1.06 Inter, sans-serif; letter-spacing: -.045em; }
+    h2 { margin: 52px 0 12px; color: var(--texto); font: 700 27px/1.2 Inter, sans-serif; letter-spacing: -.03em; }
+    p { margin: 0 0 14px; }
+    strong { color: var(--texto); font-weight: 600; }
+    a { color: var(--lima); }
+    ol { margin: 0; padding: 0; list-style: none; counter-reset: passo; display: grid; gap: 18px; }
+    ol li { counter-increment: passo; position: relative; padding-left: 52px; min-height: 36px; }
+    ol li::before { content: counter(passo); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--lima); color: #0a0b0c; font-weight: 700; }
+    video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 14px; background: #000; }
+    .videos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 28px; }
+    pre { margin: 0 0 14px; padding: 20px; border: 1px solid var(--borda); border-radius: 14px; background: var(--campo); color: var(--texto); font: 400 15px/1.6 Inter, sans-serif; white-space: pre-wrap; }
+    .botao { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 12px 20px; border: 1px solid var(--borda); border-radius: 12px; background: none; color: var(--texto); font: 600 17px/1.2 Inter, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+    .lima { border-color: var(--lima); background: var(--lima); color: #0a0b0c; }
+    :focus-visible { outline: 2px solid var(--lima); outline-offset: 3px; }
+    .planos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px 0 14px; }
+    .plano { padding: 24px; border: 1px solid var(--borda); border-radius: 18px; background: var(--painel); }
+    .plano.destaque { border-color: var(--lima); }
+    .plano b { display: block; margin: 6px 0 4px; color: var(--texto); font: 700 38px/1 Inter, sans-serif; letter-spacing: -.04em; }
+    .plano p { min-height: 54px; margin-bottom: 18px; font-size: 15px; }
+    small { font-size: 14px; }
+    @media (max-width: 560px) { .planos { grid-template-columns: 1fr; } .plano p { min-height: 0; } }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="logo" href="./"><img src="img/logo.png" alt="Fusemotion" width="191" height="28" /></a>
+    <h1>Como fazer um vídeo motion com IA</h1>
+    <p>Dá para fazer de dois jeitos: na mão, com o prompt grátis abaixo, ou com o Fusemotion, que já faz a parte técnica.</p>
+    <div class="videos">
+      <video src="estilos/hamburguer-explodido.mp4" poster="estilos/hamburguer-explodido.webp" autoplay muted loop playsinline aria-label="Exemplo: hambúrguer se montando no ar"></video>
+      <video src="estilos/cidade-cyberpunk.mp4" poster="estilos/cidade-cyberpunk.webp" autoplay muted loop playsinline aria-label="Exemplo: cidade em neon"></video>
+      <video src="estilos/relojoaria.mp4" poster="estilos/relojoaria.webp" autoplay muted loop playsinline aria-label="Exemplo: engrenagens de um relógio"></video>
+    </div>
+
+    <h2>Grátis, na mão</h2>
+    <ol>
+      <li>Você precisa de um computador com o <strong>Node.js</strong> instalado e do <strong>Claude Code</strong> ou do <strong>Codex</strong>, com a sua assinatura do Claude ou do ChatGPT.</li>
+      <li>Crie uma pasta vazia, coloque nela a sua logo com o nome <strong>logo.png</strong> e abra o agente nessa pasta.</li>
+      <li>Cole o prompt, troque o que está entre colchetes e envie.</li>
+      <li>Assista, peça os ajustes em frases simples, como "a logo está entrando tarde", e repita até gostar.</li>
+    </ol>
+
+    <h2>O prompt</h2>
+    <pre id="prompt">Crie um vídeo motion vertical de 15 segundos, 1080x1920, 30 quadros por segundo, usando Remotion.
+
+Negócio: [nome e o que vende]
+Mensagem principal: [uma frase curta]
+Estilo: [ex.: produto se montando no ar, com fundo vermelho e raios girando]
+Cores: [2 ou 3 cores]. Logo: logo.png, sem alterar nada nela.
+
+Cenas:
+1. De 0 a 2 s: o resultado mais bonito já em movimento, com um título de até 5 palavras.
+2. De 2 a 11 s: três cenas curtas, uma ideia por cena, com um objeto principal animado em cada uma.
+3. De 11 a 15 s: logo, [site ou telefone] e uma chamada para ação.
+
+Direção:
+- Nada em velocidade constante: tudo acelera e freia, com molas.
+- A câmera nunca para: sempre um zoom lento ou um deslocamento.
+- Um ponto de atenção por vez e fundo em camadas que se movem em velocidades diferentes.
+- Fonte grossa, sem serifa e grande o bastante para ler no celular.
+- Margem de 80 px nas laterais, e nada importante nos 350 px de baixo.
+- Troca de cena com corte rápido, aproveitando o movimento da cena anterior.
+
+Antes de terminar, gere uma imagem de cada cena, olhe uma por uma e corrija texto cortado, sobreposto ou difícil de ler. No fim, renderize em MP4 e me diga onde ficou o arquivo.</pre>
+    <button class="botao" id="copiar" type="button">Copiar o prompt</button>
+
+    <h2>Pronto, no Fusemotion</h2>
+    <p>É o app para Windows que usamos nos nossos vídeos. Você escolhe entre 102 estilos, coloca a sua marca, ajusta o roteiro e a IA monta as cenas na sua frente. O MP4 sai do seu computador.</p>
+    <div class="planos">
+      <div class="plano"><span>Anual</span><b>R$ 197</b><p>12 meses de uso, sem renovação automática.</p><a class="botao" href="comprar.html">Quero o anual</a></div>
+      <div class="plano destaque"><span>Vitalício</span><b>R$ 297</b><p>Um pagamento só. A sua licença não vence.</p><a class="botao lima" href="comprar.html?plano=vitalicio">Quero o vitalício</a></div>
+    </div>
+    <p><small>Pagamento no Pix. Funciona no Windows 10 e 11, em até 2 computadores, e usa a sua assinatura do Claude ou do ChatGPT, que é paga à parte. <a href="./">Ver tudo sobre o app</a> · <a href="privacidade.html">Política de privacidade</a></small></p>
+  </main>
+  <script src="origem.js"></script>
+  <script>
+    document.querySelector("#copiar").onclick = async (e) => {
+      const p = document.querySelector("#prompt"), b = e.currentTarget;
+      try { await navigator.clipboard.writeText(p.textContent); } catch { getSelection().selectAllChildren(p); document.execCommand("copy"); }
+      b.textContent = "Copiado";
+      setTimeout(() => (b.textContent = "Copiar o prompt"), 2500);
+    };
+  </script>
+</body>
+</html>

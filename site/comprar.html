@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Comprar a licença anual · Fusemotion</title>
+  <title>Comprar a licença · Fusemotion</title>
   <meta name="robots" content="noindex" />
   <link rel="icon" href="img/icone.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,8 +19,15 @@
     .cartao { padding: 34px; border: 1px solid var(--borda); border-radius: 20px; background: var(--painel); }
     h1 { margin: 0 0 8px; font: 700 34px/1.1 Inter, sans-serif; letter-spacing: -.04em; }
     p { margin: 0; color: var(--texto2); }
-    .valor { margin: 20px 0 28px; color: var(--texto); font: 700 40px/1 Inter, sans-serif; letter-spacing: -.04em; }
-    .valor small { color: var(--texto2); font-size: 16px; font-weight: 500; letter-spacing: 0; }
+    fieldset { display: grid; gap: 10px; margin: 22px 0 6px; padding: 0; border: 0; }
+    legend { margin-bottom: 7px; padding: 0; font-weight: 500; font-size: 15px; }
+    .opcao { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid var(--borda); border-radius: 14px; background: var(--campo); cursor: pointer; }
+    .opcao:has(:checked) { border-color: var(--lima); box-shadow: inset 0 0 0 1px var(--lima); }
+    .opcao:has(:focus-visible) { outline: 2px solid var(--lima); outline-offset: 3px; }
+    .opcao input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--lima); }
+    .opcao span { flex: 1; font-weight: 600; font-size: 17px; }
+    .opcao small { display: block; font-size: 14px; }
+    .opcao b { font: 700 24px/1 Inter, sans-serif; letter-spacing: -.03em; white-space: nowrap; }
     form { display: grid; gap: 18px; }
     label { display: grid; gap: 7px; font-weight: 500; font-size: 15px; }
     label small { color: var(--texto2); font-weight: 400; }
@@ -45,10 +52,14 @@
     <a class="logo" href="./"><img src="img/logo.png" alt="Fusemotion" width="191" height="28" /></a>
 
     <section class="cartao" id="dados">
-      <h1>Licença anual</h1>
-      <p>12 meses, até 2 computadores. Pagamento por Pix.</p>
-      <div class="valor">R$ 197 <small>por ano</small></div>
+      <h1>Escolha a sua licença</h1>
+      <p>Até 2 computadores. Pagamento por Pix.</p>
       <form>
+        <fieldset>
+          <legend>Plano</legend>
+          <label class="opcao"><input type="radio" name="plano" value="anual" checked /><span>Anual<small>12 meses, sem renovação automática</small></span><b>R$ 197</b></label>
+          <label class="opcao"><input type="radio" name="plano" value="vitalicio" /><span>Vitalício<small>Um pagamento só, não vence</small></span><b>R$ 297</b></label>
+        </fieldset>
         <label>Nome completo <input name="nome" autocomplete="name" required minlength="3" /></label>
         <label>E-mail <small>É com ele que você entra no app.</small><input name="email" type="email" autocomplete="email" required /></label>
         <label>CPF ou CNPJ <input name="cpfCnpj" inputmode="numeric" required maxlength="18" /></label>
@@ -82,6 +93,7 @@
     const $ = (s) => document.querySelector(s);
     const mostrar = (id) => ["dados", "pagar", "pronto"].forEach((s) => ($("#" + s).hidden = s !== id));
     const form = $("form"), erro = $(".erro");
+    if (new URLSearchParams(location.search).get("plano") === "vitalicio") form.plano.value = "vitalicio";
     const ler = async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.erro ?? "Não deu certo. Tente de novo."), { status: r.status }); return d; };
 
     form.addEventListener("submit", async (e) => {
@@ -110,7 +122,7 @@
       try {
         const p = await ler(await fetch("/api/pedido?id=" + encodeURIComponent(pedido)));
         if (p.pago) {
-          $("#resumo").textContent = `Sua licença está ativa para ${p.email}.`;
+          $("#resumo").textContent = `Sua licença ${p.vitalicio ? "vitalícia" : "anual"} está ativa para ${p.email}.`;
           $("#passo-senha").textContent = p.renovou ? "Entre com o seu e-mail e a senha que você já usa." : "Entre com o seu e-mail e a senha que você acabou de criar.";
           return mostrar("pronto");
         }
@@ -120,7 +132,7 @@
           mostrar("pagar");
         }
       } catch (x) {
-        if (x.status === 404) return history.replaceState(null, "", location.pathname);
+        if (x.status === 404) return history.replaceState(null, "", location.pathname + location.search);
       }
       setTimeout(() => acompanhar(pedido), 5000);
     }

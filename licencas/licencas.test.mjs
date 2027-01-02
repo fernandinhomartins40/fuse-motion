@@ -117,9 +117,23 @@ test("compra com Pix: libera uma vez só, não troca a senha de quem já é clie
 
     const b = await post("/api/comprar", { ...compra, senha: "senha-do-invasor" });
     pagos.add(cobranca());
-    assert.deepEqual(await pedido(b.pedido), { pago: true, email: "ana@exemplo.com", renovou: true });
+    assert.deepEqual(await pedido(b.pedido), { pago: true, email: "ana@exemplo.com", renovou: true, vitalicio: false });
     assert.equal(ate() - primeira, 365 * 864e5);
     assert.equal((await post("/api/entrar", { ...compra, senha: "senha-do-invasor", dispositivo: "pc1" })).status, 401);
+
+    // Vitalício: cliente atual passa a não vencer, e uma renovação depois não encurta; plano inventado não gera Pix.
+    assert.equal((await post("/api/comprar", { ...compra, plano: "constructor" })).status, 400);
+    const c = await post("/api/comprar", { ...compra, plano: "vitalicio" });
+    assert.equal((await pedido(c.pedido)).valor, 297);
+    pagos.add(cobranca());
+    confirmarPedido(db, c.pedido);
+    assert.equal((await pedido(c.pedido)).vitalicio, true);
+    assert.equal(new Date(ate()).getUTCFullYear(), 2999);
+    await post("/api/painel/renovar", { email: compra.email, dias: 365 });
+    assert.equal(new Date(ate()).getUTCFullYear(), 2999);
+    const nova = { ...compra, email: "nova@exemplo.com", plano: "vitalicio" };
+    confirmarPedido(db, (await post("/api/comprar", nova)).pedido);
+    assert.equal((await post("/api/entrar", { ...nova, dispositivo: "pc9" })).status, 200);
 
     await post("/api/painel/bloquear", { email: compra.email, sim: true });
     assert.equal((await post("/api/renovar", { passe: login.passe })).status, 402);

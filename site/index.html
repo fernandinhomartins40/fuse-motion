@@ -91,6 +91,9 @@
     .plano .nome span { padding: 5px 12px; border-radius: 999px; background: var(--lima); color: #0a0b0c; font: 600 13px Inter, sans-serif; }
     .plano .valor { margin: 22px 0 6px; font: 700 52px/1 Inter, sans-serif; letter-spacing: -.04em; }
     .plano .valor small { font-size: 18px; color: var(--texto2); font-weight: 500; letter-spacing: 0; }
+    .precos { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 28px; padding-bottom: 28px; border-bottom: 1px solid var(--borda); }
+    .precos .valor { font-size: 42px; white-space: nowrap; }
+    .precos p { min-height: 54px; margin: 0 0 18px; color: var(--texto2); font-size: 15px; }
     .plano > p { margin: 0 0 26px; color: var(--texto2); }
     .plano ul { margin: 0 0 32px; padding: 0; list-style: none; display: grid; gap: 12px; }
     .plano li { display: flex; gap: 12px; }
@@ -128,6 +131,7 @@
       .galeria, .recursos { grid-template-columns: 1fr; }
       section { padding: 84px 0; }
     }
+    @media (max-width: 560px) { .plano { padding: 28px; } .precos { grid-template-columns: 1fr; } .precos p { min-height: 0; } }
   </style>
 </head>
 <body>
@@ -259,7 +263,7 @@
       <div class="largura preco">
         <div>
           <span class="rotulo">Plano</span>
-          <h2>Uma licença por ano. Vídeos à vontade.</h2>
+          <h2>Por ano ou para sempre. Vídeos à vontade.</h2>
           <p class="intro" style="margin-bottom: 28px">Compre, baixe o instalador e entre com o e-mail e a senha que você criou na compra.</p>
           <dl class="requisitos">
             <div><dt>Sistema</dt><dd>Windows 10 ou 11, 64 bits</dd></div>
@@ -269,17 +273,18 @@
           </dl>
         </div>
         <div class="plano aparece">
-          <div class="nome">Fusemotion Anual <span>12 meses</span></div>
-          <div class="valor">R$ 197 <small>por ano</small></div>
-          <p>Pague com Pix e o acesso é liberado na hora. Sem renovação automática.</p>
+          <div class="precos">
+            <div><div class="nome">Anual</div><div class="valor">R$ 197</div><p>12 meses, sem renovação automática.</p><a class="botao" href="comprar.html">Comprar anual</a></div>
+            <div><div class="nome">Vitalício</div><div class="valor">R$ 297</div><p>Um pagamento só. A licença não vence.</p><a class="botao lima" href="comprar.html?plano=vitalicio">Comprar vitalício</a></div>
+          </div>
+          <p>Pague com Pix e o acesso é liberado na hora. Os dois planos têm:</p>
           <ul>
-            <li>102 estilos e as atualizações do ano</li>
+            <li>102 estilos e as atualizações do app</li>
             <li>Vídeos e renders sem limite</li>
             <li>Uso em até 2 computadores</li>
             <li>Funciona até 14 dias offline</li>
           </ul>
-          <a class="botao lima" href="comprar.html">Comprar com Pix</a>
-          <a class="botao" style="margin-top: 12px" href="https://github.com/fernandinhomartins40/fuse-motion/releases/latest/download/Fusemotion-Setup.exe"><svg aria-hidden="true"><use href="#baixar" /></svg>Já comprei, baixar o app</a>
+          <a class="botao" href="https://github.com/fernandinhomartins40/fuse-motion/releases/latest/download/Fusemotion-Setup.exe"><svg aria-hidden="true"><use href="#baixar" /></svg>Já comprei, baixar o app</a>
         </div>
       </div>
     </section>

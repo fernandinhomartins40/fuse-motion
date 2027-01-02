@@ -101,7 +101,7 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl, chaveVend
   const doPainel = {
     "/api/painel/dados": () => ({
       clientes: listar(db),
-      pedidos: db.prepare("SELECT email, nome, valor, pacote, criado, pago_em FROM pedidos ORDER BY criado DESC LIMIT 100").all(),
+      pedidos: db.prepare("SELECT email, nome, valor, pacote, plano, criado, pago_em FROM pedidos ORDER BY criado DESC LIMIT 100").all(),
       pix: !!lerAjuste(db, "asaas"),
     }),
     "/api/painel/criar": (b) => ({ ate: criarConta(db, b.email, b.senha, Number(b.dias), b.nome ?? "") }),
