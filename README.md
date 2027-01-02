@@ -54,7 +54,7 @@ A pasta `licencas/` é um servidor só: site, login do app, compra com Pix (Asaa
 
 Push na `main` que mexe em `site/` ou `licencas/` publica sozinho (`.github/workflows/deploy.yml`): o GitHub monta a imagem e a VPS só baixa. Nenhum vídeo é renderizado na VPS.
 
-Na VPS: `/opt/fusemotion` (`compose.yaml` e `.env` com `LICENCA_CHAVE_PRIVADA`), porta local 8390, nginx em `/etc/nginx/sites-available/fusemotion`. O deploy não atualiza os arquivos de `licencas/vps/`; ao mudar um deles, reinstale:
+Na VPS: `/opt/fusemotion` (`compose.yaml` e `.env` com `LICENCA_CHAVE_PRIVADA` e `PAINEL_VENDAS_CHAVE`, que avisa as licenças novas ao painel da Fuse Agência e à Meta (`licencas/vendas.mjs`; vazia, nada é enviado)), porta local 8390, nginx em `/etc/nginx/sites-available/fusemotion`. O deploy não atualiza os arquivos de `licencas/vps/`; ao mudar um deles, reinstale:
 
 ```
 scp licencas/vps/compose.yaml fusemotion-vps:/opt/fusemotion/compose.yaml

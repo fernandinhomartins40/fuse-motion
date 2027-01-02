@@ -1,5 +1,5 @@
 // Variáveis: LICENCA_CHAVE_PRIVADA (PEM Ed25519, segredo), LICENCAS_BANCO (arquivo .db),
-// SITE (pasta do site) e PORTA (padrão 8787).
+// SITE (pasta do site), PORTA (padrão 8787) e PAINEL_VENDAS_CHAVE (segredo; vazia = não avisa as vendas).
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,5 +29,5 @@ setInterval(copiar, 24 * 3600_000);
 
 const porta = Number(process.env.PORTA ?? 8787);
 const pastaSite = resolve(process.env.SITE ?? fileURLToPath(new URL("../site", import.meta.url)));
-criarServidor({ db, chavePrivada, pastaSite }).listen(porta, () => console.log(`Fusemotion na porta ${porta}`));
+criarServidor({ db, chavePrivada, pastaSite, chaveVendas: process.env.PAINEL_VENDAS_CHAVE }).listen(porta, () => console.log(`Fusemotion na porta ${porta}`));
 process.on("SIGTERM", () => process.exit(0));

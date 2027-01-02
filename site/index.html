@@ -311,9 +311,11 @@
     <div class="largura">
       <span>© 2026 Fusemotion</span>
       <span>Feito para criadores, agências e marcas.</span>
+      <a href="privacidade.html">Política de privacidade</a>
     </div>
   </footer>
 
+  <script src="origem.js"></script>
   <script>
     const olho = new IntersectionObserver((itens) => itens.forEach((i) => i.isIntersecting && (i.target.classList.add("visto"), olho.unobserve(i.target))), { threshold: 0.12 });
     document.querySelectorAll(".aparece").forEach((el) => olho.observe(el));

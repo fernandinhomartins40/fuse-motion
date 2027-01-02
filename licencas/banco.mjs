@@ -58,6 +58,9 @@ export function abrirBanco(arquivo) {
   `);
   // Pedidos de antes dos pacotes de estilos: pacote vazio = licença anual.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('pedidos') WHERE name = 'pacote'").get()) db.exec("ALTER TABLE pedidos ADD COLUMN pacote TEXT");
+  // Medição dos anúncios (vendas.mjs): pedido de antes da política de privacidade fica com medir = 0 e nunca sai daqui.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('pedidos') WHERE name = 'medir'").get())
+    db.exec("ALTER TABLE pedidos ADD COLUMN medir INTEGER NOT NULL DEFAULT 0; ALTER TABLE pedidos ADD COLUMN avisado INTEGER NOT NULL DEFAULT 0; ALTER TABLE pedidos ADD COLUMN fbc TEXT; ALTER TABLE pedidos ADD COLUMN campanha TEXT");
   // Banco criado antes do super admin.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('contas') WHERE name = 'admin'").get()) db.exec("ALTER TABLE contas ADD COLUMN admin INTEGER NOT NULL DEFAULT 0");
   return db;

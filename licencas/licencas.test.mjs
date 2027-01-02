@@ -8,6 +8,7 @@ import test from "node:test";
 import { abrirBanco, confirmarPedido, criarConta, criarConvite, gravarAjuste, liberarPcs } from "./banco.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
 import { criarServidor } from "./servidor.mjs";
+import { avisarVendas } from "./vendas.mjs";
 
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 const privada = privateKey.export({ type: "pkcs8", format: "pem" });
@@ -99,7 +100,9 @@ test("compra com Pix: libera uma vez só, não troca a senha de quem já é clie
     assert.equal((await post("/api/painel/pix", { chave: "chave-errada-1234567890" })).status, 400);
     assert.equal((await post("/api/painel/pix", { chave: "chave-de-teste-1234567890" })).status, 200);
 
-    const a = await post("/api/comprar", compra);
+    const fbc = "fb.1.1767300000000.IwAR-abc_1";
+    const a = await post("/api/comprar", { ...compra, fbc, campanha: "<script>" });
+    assert.deepEqual({ ...db.prepare("SELECT medir, fbc, campanha FROM pedidos").get() }, { medir: 1, fbc, campanha: null });
     assert.equal((await pedido(a.pedido)).pix, "000201pix");
     assert.equal((await post("/api/entrar", { ...compra, dispositivo: "pc1" })).status, 401);
     const cobranca = () => db.prepare("SELECT cobranca FROM pedidos WHERE pago_em IS NULL").get().cobranca;
@@ -201,5 +204,39 @@ test("pacote premium: só quem tem licença compra; libera só os estilos do pac
     srv.close();
     asaas.close();
     rmSync(site, { recursive: true, force: true });
+  }
+});
+
+test("vendas: avisa só licença nova paga depois da política, uma vez, e tenta de novo se o painel cair", async () => {
+  const db = abrirBanco(":memory:");
+  const novo = (id, email, medir, pacote = null) =>
+    db.prepare("INSERT INTO pedidos (id, email, nome, senha, cobranca, valor, pix, qr, pacote, medir, campanha) VALUES (?, ?, 'Nome Secreto', 'x:y', 'pay', 197, '', '', ?, ?, 'c1')").run(id, email, pacote, medir);
+  novo("nova", "nova@exemplo.com", 1);
+  novo("antiga", "antiga@exemplo.com", 0);
+  novo("pacote", "nova@exemplo.com", 1, "vendas");
+  novo("aberta", "aberta@exemplo.com", 1);
+  criarConta(db, "cliente@exemplo.com", "senha-forte-1");
+  novo("renova", "cliente@exemplo.com", 1);
+  for (const id of ["nova", "antiga", "pacote", "renova"]) confirmarPedido(db, id);
+  const recebidos = [];
+  let status = 503;
+  const painel = createServer(async (req, res) => {
+    let t = "";
+    for await (const d of req) t += d;
+    recebidos.push({ chave: req.headers.authorization, ...JSON.parse(t) });
+    res.writeHead(status).end("{}");
+  }).listen(0);
+  const avisar = (chave) => avisarVendas(db, { chave, url: `http://127.0.0.1:${painel.address().port}` });
+  try {
+    await avisar(undefined);
+    assert.equal(recebidos.length, 0);
+    await avisar("k");
+    status = 200;
+    await avisar("k");
+    await avisar("k");
+    assert.equal(recebidos.length, 2);
+    assert.deepEqual(recebidos[1], { chave: "Bearer k", origem: "fusemotion", evento: "compra", event_id: "fusemotion-compra-nova", email: "nova@exemplo.com", valor: 197, moeda: "BRL", url: "https://fusemotion.com.br/comprar.html", campanha: "c1" });
+  } finally {
+    painel.close();
   }
 });

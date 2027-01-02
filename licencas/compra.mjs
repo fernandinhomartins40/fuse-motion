@@ -6,6 +6,8 @@ import { Aviso, confirmarPedido, gravarAjuste, lerAjuste, prepararConta } from "
 export const PRECO = 197;
 export const PRECO_PACOTE = 67;
 const PAGO = new Set(["RECEIVED", "CONFIRMED"]);
+/** Origem do anúncio, vinda do navegador: valor estranho é descartado, nunca barra a compra. */
+const origem = (valor, formato) => (typeof valor === "string" && formato.test(valor) ? valor : null);
 
 export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
   async function asaas(metodo, rota, corpo, chave = lerAjuste(db, "asaas")) {
@@ -60,10 +62,12 @@ export function criarCompras({ db, asaasUrl = "https://api.asaas.com/v3" }) {
   }
 
   return {
-    async comprar({ nome, email, cpfCnpj, senha }) {
+    async comprar({ nome, email, cpfCnpj, senha, fbc, campanha }) {
       if (String(nome ?? "").trim().length < 3) throw new Aviso("Informe o seu nome completo.");
       const conta = prepararConta(email, senha);
-      return cobrar({ nome, cpfCnpj, email: conta.email, senha: conta.senha, valor: PRECO, descricao: "Fusemotion: licença anual" });
+      const r = await cobrar({ nome, cpfCnpj, email: conta.email, senha: conta.senha, valor: PRECO, descricao: "Fusemotion: licença anual" });
+      db.prepare("UPDATE pedidos SET medir = 1, fbc = ?, campanha = ? WHERE id = ?").run(origem(fbc, /^fb\.1\.\d{10,16}\.[\w-]{1,500}$/), origem(campanha, /^[\w .|-]{1,60}$/), r.pedido);
+      return r;
     },
 
     /** Pacote de estilos premium para uma conta que já tem licença (o e-mail vem do passe conferido). */

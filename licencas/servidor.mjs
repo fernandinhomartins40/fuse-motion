@@ -7,8 +7,9 @@ import { extname, join } from "node:path";
 import { autorizar, Aviso, bloquear, conferirAdmin, criarAdmin, criarConta, lerAjuste, liberarPcs, listar, pacotesDe, renovar, sair, trocarSenha } from "./banco.mjs";
 import { criarCompras } from "./compra.mjs";
 import { lerPasse, novoPasse } from "./passe.mjs";
+import { avisarVendas } from "./vendas.mjs";
 
-const TIPOS = { ".html": "text/html; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".json": "application/json; charset=utf-8", ".mp4": "video/mp4" };
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".json": "application/json; charset=utf-8", ".mp4": "video/mp4" };
 const SESSAO = 12 * 3600_000;
 
 /** Lê o site inteiro uma vez: só o que está nesta lista pode ser servido. */
@@ -25,7 +26,7 @@ function carregarSite(pasta) {
   return arquivos;
 }
 
-export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
+export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl, chaveVendas }) {
   const chavePublica = createPublicKey(chavePrivada).export({ type: "spki", format: "pem" });
   const compras = criarCompras({ db, asaasUrl });
   const site = carregarSite(pastaSite);
@@ -128,7 +129,7 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
         const arquivo = site.get(url.pathname);
         if (!arquivo) return responder(404, { erro: "Não encontrado." });
         const tamanho = arquivo.corpo.length;
-        const cabecalhos = { "content-type": arquivo.tipo, "accept-ranges": "bytes", "cache-control": /html|json/.test(arquivo.tipo) ? "no-cache" : "public, max-age=86400" };
+        const cabecalhos = { "content-type": arquivo.tipo, "accept-ranges": "bytes", "cache-control": /html|json|javascript/.test(arquivo.tipo) ? "no-cache" : "public, max-age=86400" };
         // O player de vídeo pede pedaços do arquivo ("bytes=0-", "bytes=500-999").
         const faixa = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
         const de = faixa ? Number(faixa[1]) : 0;
@@ -178,6 +179,7 @@ export function criarServidor({ db, chavePrivada, pastaSite, asaasUrl }) {
     if (conferindo) return;
     conferindo = true;
     await compras.conferirPendentes().catch(console.error);
+    await avisarVendas(db, { chave: chaveVendas }).catch(console.error);
     conferindo = false;
   }, 120_000);
   srv.on("close", () => {
